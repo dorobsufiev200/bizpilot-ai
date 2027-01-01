@@ -193,8 +193,15 @@ function getThemeGroup(type: string): string {
 }
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const ALLOWED_EXT = ["jpg", "jpeg", "png", "webp", "gif"];
-const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const ALLOWED_EXT = ["jpg", "jpeg", "png", "webp", "gif", "heic", "heif"];
+const ALLOWED_MIME = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/heic",
+  "image/heif",
+];
 
 const css = `
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
@@ -575,17 +582,21 @@ export default function App() {
     setError("");
     setNotice("");
 
-    const { error: updateError } = await supabase
+    const { data: updated, error: updateError } = await supabase
       .from("business_profiles")
       .update({ theme_id: themeId, design_theme: themeId })
-      .eq("id", profile.id);
+      .eq("id", profile.id)
+      .select()
+      .single();
 
     if (updateError) {
       setError("Не удалось сохранить тему: " + updateError.message);
+    } else if (!updated) {
+      setError("Тема не сохранена: нет прав на обновление профиля. Проверь RLS в Supabase.");
     } else {
       setSelectedTheme(themeId);
       setProfile({ ...profile, theme_id: themeId, design_theme: themeId });
-      setNotice("Оформление сохранено!");
+      setNotice("Оформление сохранено! Обнови публичную страницу, чтобы увидеть изменения.");
     }
     setBusy(false);
   }
@@ -1490,7 +1501,7 @@ export default function App() {
                 <input
                   type="file"
                   multiple
-                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  accept="image/*"
                   disabled={uploading || busy}
                   onChange={(e) => {
                     const files = e.target.files;
