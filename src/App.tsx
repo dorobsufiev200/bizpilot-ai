@@ -54,6 +54,17 @@ type Lead = {
   archived_at?: string | null;
 };
 
+type BusinessPhoto = {
+  id: string;
+  business_id: string;
+  url: string;
+  category: string;
+  is_cover: boolean;
+  is_public: boolean;
+  sort_order: number;
+  created_at: string;
+};
+
 type ThemeSeed = {
   name: string;
   description: string;
@@ -181,6 +192,10 @@ function getThemeGroup(type: string): string {
   return "general";
 }
 
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const ALLOWED_EXT = ["jpg", "jpeg", "png", "webp", "gif"];
+const ALLOWED_MIME = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
 const css = `
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 *{box-sizing:border-box}
@@ -255,11 +270,19 @@ h1,h2,h3{font-family:Manrope,sans-serif;letter-spacing:-.6px}
 .theme-select-label{font-size:11px;font-weight:800;color:#315eb8;margin:0 2px 2px}
 .archive-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0;padding:12px;background:#f8fafd;border:1px solid #e8edf5;border-radius:12px}
 .archive-toolbar .label{font-size:12px;color:#8993a5;font-weight:600}
+.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-top:15px}
+.photo-card{background:#fff;border:1px solid #edf0f5;border-radius:14px;padding:11px;display:flex;flex-direction:column}
+.photo-preview{aspect-ratio:4/3;border-radius:10px;background-size:cover;background-position:center;position:relative;background-color:#eef1f6}
+.photo-badge{position:absolute;top:8px;left:8px;background:#315eb8;color:#fff;font-size:10px;font-weight:800;padding:4px 8px;border-radius:20px;letter-spacing:.5px}
+.photo-badge-hidden{background:#8993a5;left:auto;right:8px}
+.photo-meta{margin-top:9px;display:flex;justify-content:space-between;align-items:center}
+.photo-card .actions{margin-top:10px}
 @keyframes shine{0%,55%{transform:translateX(-100%)}85%,100%{transform:translateX(100%)}}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:850px){
 .sidebar{display:none}.main{padding:20px 15px 105px}
 .item-grid{grid-template-columns:1fr}
+.photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .mobile-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e9edf4;padding:7px 5px calc(7px + env(safe-area-inset-bottom));justify-content:space-around;z-index:20;gap:2px;box-shadow:0 -8px 25px #172b4d0c}
 .mobile-nav button{flex:1;min-width:0;border:0;background:transparent;color:#788398;border-radius:12px;padding:7px 2px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;font-weight:700}
 .mobile-nav button.active{background:#edf3ff;color:#315eb8}
@@ -267,6 +290,7 @@ h1,h2,h3{font-family:Manrope,sans-serif;letter-spacing:-.6px}
 @media(max-width:520px){
 .form-grid{grid-template-columns:1fr}.auth-card{padding:24px}
 .theme-grid{grid-template-columns:1fr}.theme-preview{height:190px}
+.photo-grid{grid-template-columns:1fr}
 .topbar{margin-bottom:16px}.stat{padding:15px}.stat-number{font-size:25px}
 }
 `;
@@ -279,9 +303,12 @@ export default function App() {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [archivedLeads, setArchivedLeads] = useState<Lead[]>([]);
+  const [photos, setPhotos] = useState<BusinessPhoto[]>([]);
   const [section, setSection] = useState("home");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [photoCategory, setPhotoCategory] = useState("general");
   const [isRegister, setIsRegister] = useState(window.location.pathname === "/register");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -339,6 +366,7 @@ export default function App() {
         setSchedules([]);
         setLeads([]);
         setArchivedLeads([]);
+        setPhotos([]);
         setShowArchive(false);
         setArchiveLoaded(false);
         setSelectedLeadIds([]);
@@ -449,7 +477,7 @@ export default function App() {
     setMembers(loadedMembers);
     const memberIds = loadedMembers.map((m) => m.id);
 
-    const [serviceResult, scheduleResult, leadResult] = await Promise.all([
+    const [serviceResult, scheduleResult, leadResult, photoResult] = await Promise.all([
       supabase.from("services").select("*").eq("business_id", currentProfile.id).order("created_at"),
       memberIds.length
         ? supabase.from("staff_schedule").select("*").in("staff_id", memberIds)
@@ -459,6 +487,13 @@ export default function App() {
         .select("*")
         .eq("user_id", currentUser.id)
         .is("archived_at", null)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("business_photos")
+        .select("*")
+        .eq("business_id", currentProfile.id)
+        .order("is_cover", { ascending: false })
+        .order("sort_order", { ascending: true })
         .order("created_at", { ascending: false }),
     ]);
 
@@ -470,6 +505,13 @@ export default function App() {
 
     if (leadResult.error) setError("Ошибка загрузки заявок: " + leadResult.error.message);
     else setLeads(leadResult.data || []);
+
+    if (photoResult.error) {
+      console.warn("Ошибка загрузки фото:", photoResult.error.message);
+      setPhotos([]);
+    } else {
+      setPhotos(photoResult.data || []);
+    }
 
     setLoading(false);
   }
@@ -544,6 +586,159 @@ export default function App() {
       setSelectedTheme(themeId);
       setProfile({ ...profile, theme_id: themeId, design_theme: themeId });
       setNotice("Оформление сохранено!");
+    }
+    setBusy(false);
+  }
+
+  async function uploadPhotos(files: FileList) {
+    if (!profile || !user) return;
+    const fileArray = Array.from(files);
+    if (!fileArray.length) return;
+
+    setUploading(true);
+    setError("");
+    setNotice("");
+
+    let successCount = 0;
+    let skippedCount = 0;
+    const newPhotos: BusinessPhoto[] = [];
+    let localPhotos = [...photos];
+
+    for (const file of fileArray) {
+      if (!ALLOWED_MIME.includes(file.type)) {
+        skippedCount++;
+        continue;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        skippedCount++;
+        continue;
+      }
+
+      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+      const safeExt = ALLOWED_EXT.includes(ext) ? ext : "jpg";
+      const path = `${user.id}/${profile.id}/${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2, 8)}.${safeExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("business-photos")
+        .upload(path, file, {
+          cacheControl: "3600",
+          upsert: false,
+          contentType: file.type,
+        });
+
+      if (uploadError) {
+        console.warn("Ошибка загрузки файла:", uploadError.message);
+        skippedCount++;
+        continue;
+      }
+
+      const { data: urlData } = supabase.storage
+        .from("business-photos")
+        .getPublicUrl(path);
+
+      const { data: inserted, error: insertError } = await supabase
+        .from("business_photos")
+        .insert({
+          business_id: profile.id,
+          url: urlData.publicUrl,
+          category: photoCategory,
+          is_cover: localPhotos.length === 0,
+          is_public: true,
+          sort_order: localPhotos.length,
+        })
+        .select()
+        .single();
+
+      if (insertError) {
+        console.warn("Ошибка сохранения фото:", insertError.message);
+        skippedCount++;
+        continue;
+      }
+
+      newPhotos.push(inserted);
+      localPhotos = [inserted, ...localPhotos];
+      successCount++;
+    }
+
+    setPhotos(localPhotos);
+    if (successCount > 0 && skippedCount > 0) {
+      setNotice(`Загружено: ${successCount}. Пропущено: ${skippedCount} (тип или размер не подходят).`);
+    } else if (successCount > 0) {
+      setNotice(`Загружено фото: ${successCount}.`);
+    } else if (skippedCount > 0) {
+      setError("Файлы не загружены: неподходящий тип или размер больше 10 МБ.");
+    }
+
+    setUploading(false);
+  }
+
+  async function deletePhoto(photoItem: BusinessPhoto) {
+    if (!window.confirm("Удалить это фото? Действие нельзя отменить.")) return;
+    setBusy(true);
+
+    const { error: deleteError } = await supabase
+      .from("business_photos")
+      .delete()
+      .eq("id", photoItem.id);
+
+    if (deleteError) {
+      setError("Не удалось удалить фото: " + deleteError.message);
+    } else {
+      const pathMatch = photoItem.url.match(/\/business-photos\/(.+)$/);
+      if (pathMatch) {
+        await supabase.storage.from("business-photos").remove([pathMatch[1]]);
+      }
+      setPhotos(photos.filter((p) => p.id !== photoItem.id));
+      setNotice("Фото удалено.");
+    }
+    setBusy(false);
+  }
+
+  async function setCoverPhoto(photoItem: BusinessPhoto) {
+    if (!profile) return;
+    setBusy(true);
+
+    const { error: clearError } = await supabase
+      .from("business_photos")
+      .update({ is_cover: false })
+      .eq("business_id", profile.id);
+
+    if (clearError) {
+      setError("Не удалось обновить обложку: " + clearError.message);
+      setBusy(false);
+      return;
+    }
+
+    const { error: setError2 } = await supabase
+      .from("business_photos")
+      .update({ is_cover: true })
+      .eq("id", photoItem.id);
+
+    if (setError2) {
+      setError("Не удалось установить обложку: " + setError2.message);
+    } else {
+      setPhotos(photos.map((p) => ({ ...p, is_cover: p.id === photoItem.id })));
+      setNotice("Обложка обновлена.");
+    }
+    setBusy(false);
+  }
+
+  async function togglePhotoVisibility(photoItem: BusinessPhoto) {
+    setBusy(true);
+    const { error: updateError } = await supabase
+      .from("business_photos")
+      .update({ is_public: !photoItem.is_public })
+      .eq("id", photoItem.id);
+
+    if (updateError) {
+      setError("Не удалось обновить видимость: " + updateError.message);
+    } else {
+      setPhotos(
+        photos.map((p) => (p.id === photoItem.id ? { ...p, is_public: !p.is_public } : p))
+      );
+      setNotice(photoItem.is_public ? "Фото скрыто с публичной страницы." : "Фото снова видно.");
     }
     setBusy(false);
   }
@@ -675,7 +870,9 @@ export default function App() {
         old.filter((lead) => !lead.archived_at || lead.archived_at >= iso)
       );
       setSelectedLeadIds((old) =>
-        old.filter((id) => !archivedLeads.some((l) => l.id === id && l.archived_at && l.archived_at < iso))
+        old.filter(
+          (id) => !archivedLeads.some((l) => l.id === id && l.archived_at && l.archived_at < iso)
+        )
       );
       setNotice(`Удалены архивные заявки старше ${label}.`);
     }
@@ -703,9 +900,13 @@ export default function App() {
       setError("Не удалось добавить сотрудника: " + insertError.message);
     } else {
       if (memberServiceIds.length) {
-        const rows = memberServiceIds.map((serviceId) => ({ staff_id: data.id, service_id: serviceId }));
+        const rows = memberServiceIds.map((serviceId) => ({
+          staff_id: data.id,
+          service_id: serviceId,
+        }));
         const { error: relationError } = await supabase.from("staff_services").insert(rows);
-        if (relationError) setError("Сотрудник добавлен, но услуги не назначены: " + relationError.message);
+        if (relationError)
+          setError("Сотрудник добавлен, но услуги не назначены: " + relationError.message);
       }
       setMembers([...members, data]);
       setMemberName("");
@@ -814,13 +1015,15 @@ export default function App() {
     id: `${group}-${index + 1}`,
     ...seed,
   }));
-  const currentTheme = themes.find((theme) => theme.id === selectedTheme) || themes[0] || FALLBACK_THEME;
+  const currentTheme =
+    themes.find((theme) => theme.id === selectedTheme) || themes[0] || FALLBACK_THEME;
 
   const nav = [
     { id: "home", label: "Обзор", icon: "⌂" },
     { id: "team", label: "Команда", icon: "♙" },
     { id: "services", label: "Услуги", icon: "◇" },
     { id: "schedule", label: "График", icon: "▦" },
+    { id: "photos", label: "Фото", icon: "▣" },
     { id: "design", label: "Дизайн", icon: "✧" },
     { id: "assistant", label: "AI", icon: "✳" },
   ];
@@ -1169,7 +1372,9 @@ export default function App() {
                   ) : (
                     <>
                       <div className="archive-toolbar">
-                        <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+                        <label
+                          style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}
+                        >
                           <input
                             type="checkbox"
                             checked={allArchivedSelected}
@@ -1178,26 +1383,41 @@ export default function App() {
                           <span>Выбрать все</span>
                         </label>
                         <span className="label">
-                          Выбрано: {selectedLeadIds.filter((id) => archivedLeads.some((l) => l.id === id)).length}
+                          Выбрано:{" "}
+                          {
+                            selectedLeadIds.filter((id) =>
+                              archivedLeads.some((l) => l.id === id)
+                            ).length
+                          }
                         </span>
                         <button
                           className="danger"
                           onClick={deleteSelectedLeads}
                           disabled={
-                            selectedLeadIds.filter((id) => archivedLeads.some((l) => l.id === id))
-                              .length === 0
+                            selectedLeadIds.filter((id) =>
+                              archivedLeads.some((l) => l.id === id)
+                            ).length === 0
                           }
                         >
                           Удалить выбранные
                         </button>
                         <span className="label">Быстрое удаление:</span>
-                        <button className="danger" onClick={() => deleteLeadsOlderThan(1, "вчерашнего дня")}>
+                        <button
+                          className="danger"
+                          onClick={() => deleteLeadsOlderThan(1, "вчерашнего дня")}
+                        >
                           Старше 1 дня
                         </button>
-                        <button className="danger" onClick={() => deleteLeadsOlderThan(30, "месяца")}>
+                        <button
+                          className="danger"
+                          onClick={() => deleteLeadsOlderThan(30, "месяца")}
+                        >
                           Старше месяца
                         </button>
-                        <button className="danger" onClick={() => deleteLeadsOlderThan(90, "90 дней")}>
+                        <button
+                          className="danger"
+                          onClick={() => deleteLeadsOlderThan(90, "90 дней")}
+                        >
                           Старше 90 дней
                         </button>
                       </div>
@@ -1223,7 +1443,10 @@ export default function App() {
                                 <button className="secondary" onClick={() => restoreLead(lead)}>
                                   Восстановить
                                 </button>
-                                <button className="danger" onClick={() => deleteLeadForever(lead)}>
+                                <button
+                                  className="danger"
+                                  onClick={() => deleteLeadForever(lead)}
+                                >
                                   Удалить навсегда
                                 </button>
                               </div>
@@ -1233,6 +1456,107 @@ export default function App() {
                       ))}
                     </>
                   )}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+
+        {section === "photos" && (
+          <>
+            <section className="panel">
+              <h2>Загрузить фото</h2>
+              <p className="muted">
+                Добавьте фотографии интерьера, работ или команды. Первое фото автоматически
+                станет обложкой. Максимальный размер файла — 10 МБ.
+              </p>
+
+              <div className="field">
+                <label>Категория</label>
+                <select
+                  value={photoCategory}
+                  onChange={(e) => setPhotoCategory(e.target.value)}
+                >
+                  <option value="general">Общее</option>
+                  <option value="interior">Интерьер</option>
+                  <option value="works">Работы</option>
+                  <option value="team">Команда</option>
+                  <option value="exterior">Экстерьер</option>
+                </select>
+              </div>
+
+              <div className="field">
+                <label>Файлы изображений (можно несколько)</label>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  disabled={uploading || busy}
+                  onChange={(e) => {
+                    const files = e.target.files;
+                    if (files && files.length) {
+                      uploadPhotos(files);
+                      e.target.value = "";
+                    }
+                  }}
+                />
+              </div>
+
+              {uploading && <div className="success">Загружаем фото…</div>}
+            </section>
+
+            <section className="panel">
+              <h2>Фотографии · {photos.length}</h2>
+
+              {photos.length === 0 ? (
+                <div className="empty">Фотографий пока нет. Загрузите первое фото выше.</div>
+              ) : (
+                <div className="photo-grid">
+                  {photos.map((photoItem) => (
+                    <div key={photoItem.id} className="photo-card">
+                      <div
+                        className="photo-preview"
+                        style={{ backgroundImage: `url("${photoItem.url}")` }}
+                      >
+                        {photoItem.is_cover && (
+                          <span className="photo-badge">Обложка</span>
+                        )}
+                        {!photoItem.is_public && (
+                          <span className="photo-badge photo-badge-hidden">Скрыто</span>
+                        )}
+                      </div>
+
+                      <div className="photo-meta">
+                        <span className="badge">{photoItem.category}</span>
+                      </div>
+
+                      <div className="actions">
+                        {!photoItem.is_cover && (
+                          <button
+                            className="secondary"
+                            onClick={() => setCoverPhoto(photoItem)}
+                            disabled={busy}
+                          >
+                            Сделать обложкой
+                          </button>
+                        )}
+                        <button
+                          className="secondary"
+                          onClick={() => togglePhotoVisibility(photoItem)}
+                          disabled={busy}
+                        >
+                          {photoItem.is_public ? "Скрыть" : "Показать"}
+                        </button>
+                        <button
+                          className="danger"
+                          onClick={() => deletePhoto(photoItem)}
+                          disabled={busy}
+                        >
+                          Удалить
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </section>
