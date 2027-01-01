@@ -463,7 +463,7 @@ export default function App() {
   async function logout() {
     await supabase.auth.signOut();
   }
-
+  const [showWelcome, setShowWelcome] = useState(true);
   const greeting = now.getHours() < 12
     ? "Доброе утро"
     : now.getHours() < 18
