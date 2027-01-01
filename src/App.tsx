@@ -15,6 +15,8 @@ type Profile = {
   phone: string;
   currency?: string | null;
   slug: string;
+  design_theme?: string;
+  design_settings?: Record<string, unknown>;
 };
 
 type Member = {
@@ -52,6 +54,14 @@ type Lead = {
   created_at: string;
 };
 
+type Theme = {
+  id: string;
+  name: string;
+  description: string;
+  colors: [string, string, string];
+  style: string;
+};
+
 const emptyProfile = {
   owner_name: "",
   business_name: "",
@@ -60,7 +70,7 @@ const emptyProfile = {
   city: "",
   district: "",
   phone: "",
-  currency: "RUB",
+  currency: "EUR",
 };
 
 const days = [
@@ -82,6 +92,87 @@ const currencies = [
   { code: "UZS", symbol: "so'm" },
 ];
 
+const themeGroups: Record<string, Theme[]> = {
+  dental: [
+    { id: "dental-1", name: "White Luxury", description: "Белый мрамор, золото и мягкое свечение", colors: ["#f8f6f1", "#c5a66c", "#253449"], style: "luxury" },
+    { id: "dental-2", name: "Medical Premium", description: "Чистый медицинский стиль и плавные переходы", colors: ["#edf7f8", "#4b9ba2", "#193d50"], style: "medical" },
+    { id: "dental-3", name: "Nordic Clinic", description: "Скандинавский минимализм", colors: ["#f1f3f0", "#9aa99b", "#38463e"], style: "nordic" },
+    { id: "dental-4", name: "Diamond Smile", description: "Световые эффекты и сияющие детали", colors: ["#f4f7ff", "#83a8e8", "#263c66"], style: "diamond" },
+    { id: "dental-5", name: "Modern Dental", description: "Технологичный современный дизайн", colors: ["#101e31", "#4c9bd4", "#e7f2ff"], style: "modern" },
+  ],
+  barber: [
+    { id: "barber-1", name: "Gentleman", description: "Чёрный цвет и бронзовые детали", colors: ["#171717", "#b28a54", "#f0e5d2"], style: "gentleman" },
+    { id: "barber-2", name: "Old Money", description: "Винтажная роскошь и благородные оттенки", colors: ["#25241f", "#9c865e", "#eee6d6"], style: "oldmoney" },
+    { id: "barber-3", name: "Industrial", description: "Бетон, металл и контраст", colors: ["#292d31", "#a9a9a9", "#f2eee8"], style: "industrial" },
+    { id: "barber-4", name: "Modern Barber", description: "Графитовый минимализм", colors: ["#171c24", "#527ca5", "#e8edf2"], style: "modern" },
+    { id: "barber-5", name: "Royal Barber", description: "Тёмный бархат и золотые акценты", colors: ["#17121a", "#c5a05c", "#f3e8d2"], style: "royal" },
+  ],
+  beauty: [
+    { id: "beauty-1", name: "Beige Luxury", description: "Бежевый, шампань и элегантная типографика", colors: ["#f4eee6", "#b69a79", "#463a32"], style: "beige" },
+    { id: "beauty-2", name: "Rose Atelier", description: "Пудровые оттенки и мягкая анимация", colors: ["#f8e9eb", "#c78e9c", "#573c47"], style: "rose" },
+    { id: "beauty-3", name: "Minimal Beauty", description: "Воздушный минимализм", colors: ["#f8f8f5", "#aaa99c", "#30332f"], style: "minimal" },
+    { id: "beauty-4", name: "Glamour", description: "Глянцевый премиальный стиль", colors: ["#211a20", "#d0a6ae", "#f5e9ec"], style: "glamour" },
+    { id: "beauty-5", name: "Botanical", description: "Природные оттенки и спокойная атмосфера", colors: ["#e9eee5", "#879c7b", "#354437"], style: "botanical" },
+  ],
+  spa: [
+    { id: "spa-1", name: "Zen Luxury", description: "Тёмный зелёный и золото", colors: ["#17251e", "#b59a68", "#eee7d9"], style: "zen" },
+    { id: "spa-2", name: "Oriental Spa", description: "Восточная эстетика и тёплые оттенки", colors: ["#30201d", "#c28b57", "#f0dfc7"], style: "oriental" },
+    { id: "spa-3", name: "Nature Wellness", description: "Природная палитра и органические формы", colors: ["#e9eee5", "#839b7d", "#34483b"], style: "nature" },
+    { id: "spa-4", name: "Pure Relax", description: "Светлый спокойный минимализм", colors: ["#f5f2ec", "#b7a99a", "#4c4943"], style: "relax" },
+    { id: "spa-5", name: "Premium Retreat", description: "Атмосфера дорогого курорта", colors: ["#202a2b", "#b89a72", "#eee8dd"], style: "retreat" },
+  ],
+  auto: [
+    { id: "auto-1", name: "Performance", description: "Графит и спортивные акценты", colors: ["#171c23", "#df5c42", "#f0f2f4"], style: "performance" },
+    { id: "auto-2", name: "Racing", description: "Динамика и контраст", colors: ["#151515", "#e43b36", "#eeeeee"], style: "racing" },
+    { id: "auto-3", name: "Black Garage", description: "Тёмный индустриальный стиль", colors: ["#17191b", "#a3a9ae", "#f1f1ef"], style: "garage" },
+    { id: "auto-4", name: "Precision Auto", description: "Технологичный сине-графитовый стиль", colors: ["#172536", "#4d91c4", "#e8f0f7"], style: "precision" },
+    { id: "auto-5", name: "Elite Motors", description: "Премиальный автомобильный дизайн", colors: ["#171a20", "#b49a6a", "#eee9df"], style: "elite" },
+  ],
+  medical: [
+    { id: "medical-1", name: "Clinical White", description: "Чистый и строгий медицинский дизайн", colors: ["#f7fafb", "#4a9ca5", "#244452"], style: "clinical" },
+    { id: "medical-2", name: "Health Premium", description: "Премиальная клиника", colors: ["#eaf2f4", "#779ca5", "#263b49"], style: "health" },
+    { id: "medical-3", name: "Nordic Health", description: "Спокойный скандинавский стиль", colors: ["#f1f4ef", "#8ba18d", "#35443a"], style: "nordic" },
+    { id: "medical-4", name: "Modern Care", description: "Современная цифровая медицина", colors: ["#172c40", "#55a4bd", "#edf5fa"], style: "care" },
+    { id: "medical-5", name: "Soft Clinic", description: "Мягкие оттенки и лёгкие переходы", colors: ["#f4f0ed", "#b99b91", "#51413d"], style: "soft" },
+  ],
+  fitness: [
+    { id: "fitness-1", name: "Athletic", description: "Спортивный контрастный дизайн", colors: ["#171b20", "#c8f05a", "#f2f3ed"], style: "athletic" },
+    { id: "fitness-2", name: "Power", description: "Мощная типографика и энергия", colors: ["#202020", "#f06439", "#f5eee7"], style: "power" },
+    { id: "fitness-3", name: "Urban Gym", description: "Городской индустриальный стиль", colors: ["#282b30", "#8ca2b5", "#f0f1f2"], style: "urban" },
+    { id: "fitness-4", name: "Wellness Fit", description: "Здоровье, баланс и движение", colors: ["#eaf0e8", "#78977d", "#34443a"], style: "wellness" },
+    { id: "fitness-5", name: "Elite Club", description: "Премиальный фитнес-клуб", colors: ["#171923", "#b9a16d", "#f0e9d9"], style: "elite" },
+  ],
+  education: [
+    { id: "education-1", name: "Academy", description: "Строгий академический стиль", colors: ["#17263d", "#c5a66c", "#f3eee4"], style: "academy" },
+    { id: "education-2", name: "Creative School", description: "Яркий современный дизайн", colors: ["#f5eee6", "#e28d62", "#39333d"], style: "creative" },
+    { id: "education-3", name: "Knowledge", description: "Минимализм и ясная структура", colors: ["#f4f6fa", "#6687bd", "#273750"], style: "knowledge" },
+    { id: "education-4", name: "Future Lab", description: "Технологичный стиль", colors: ["#111c31", "#6a82df", "#e9efff"], style: "future" },
+    { id: "education-5", name: "Classic School", description: "Классический элегантный дизайн", colors: ["#eee9df", "#8c8069", "#39352f"], style: "classic" },
+  ],
+  general: [
+    { id: "general-1", name: "Modern Premium", description: "Современный премиальный дизайн", colors: ["#171c28", "#b69a69", "#f1eee8"], style: "premium" },
+    { id: "general-2", name: "Nordic Minimal", description: "Светлый скандинавский стиль", colors: ["#f2f4f1", "#9aa89b", "#38443c"], style: "nordic" },
+    { id: "general-3", name: "Urban", description: "Современный городской дизайн", colors: ["#20252c", "#7293b4", "#edf1f5"], style: "urban" },
+    { id: "general-4", name: "Elegant", description: "Элегантная типографика и мягкие цвета", colors: ["#f3ece7", "#b38c79", "#493b35"], style: "elegant" },
+    { id: "general-5", name: "Bold", description: "Выразительный контрастный дизайн", colors: ["#171717", "#d1a34b", "#f5f0e6"], style: "bold" },
+  ],
+};
+
+function getThemeGroup(type: string): string {
+  const value = (type || "").toLowerCase();
+
+  if (value.includes("стомат") || value.includes("dental")) return "dental";
+  if (value.includes("барбер") || value.includes("barber")) return "barber";
+  if (value.includes("салон") || value.includes("красот") || value.includes("beauty")) return "beauty";
+  if (value.includes("spa") || value.includes("спа") || value.includes("массаж")) return "spa";
+  if (value.includes("авто") || value.includes("сервис") || value.includes("auto")) return "auto";
+  if (value.includes("медицин") || value.includes("клиник") || value.includes("medical")) return "medical";
+  if (value.includes("фитнес") || value.includes("спорт") || value.includes("fitness")) return "fitness";
+  if (value.includes("образован") || value.includes("школ") || value.includes("обучен")) return "education";
+
+  return "general";
+}
+
 const css = `
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 *{box-sizing:border-box}
@@ -91,7 +182,7 @@ button{cursor:pointer}
 .auth-page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,#f7f9ff,#eaf1ff)}
 .auth-card{width:100%;max-width:510px;background:white;padding:35px;border-radius:25px;box-shadow:0 20px 70px #253c6415}
 .brand{font-family:Manrope,sans-serif;font-size:25px;font-weight:800;letter-spacing:-1px;color:#1c3769}
-.brand span,.splash-brand span{color:#6488d9}
+.brand span{color:#6488d9}
 h1,h2,h3{font-family:Manrope,sans-serif;letter-spacing:-.6px}
 .muted{color:#8993a5}
 .field{display:flex;flex-direction:column;gap:7px;margin:13px 0}
@@ -111,17 +202,14 @@ h1,h2,h3{font-family:Manrope,sans-serif;letter-spacing:-.6px}
 .sidebar{width:245px;background:#fff;border-right:1px solid #edf0f5;padding:27px 17px;display:flex;flex-direction:column;flex-shrink:0}
 .sidebar .brand{padding:0 12px 32px}
 .nav-label{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:#a1aabc;padding:0 12px;margin:12px 0}
-.nav-btn{width:100%;border:0;background:transparent;color:#657187;text-align:left;padding:13px;border-radius:11px;margin:3px 0;font-weight:600}
+.nav-btn{width:100%;border:0;background:transparent;color:#657187;text-align:left;padding:13px;border-radius:11px;margin:3px 0;font-weight:600;transition:background .2s,color .2s}
+.nav-btn:hover{background:#f4f6fb}
 .nav-btn.active{background:#edf3ff;color:#315eb8}
 .sidebar-bottom{margin-top:auto}
 .main{flex:1;min-width:0;padding:29px 36px;max-width:1500px}
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:26px}
 .topbar small{color:#929bad}
 .avatar{width:42px;height:42px;border-radius:50%;background:#e8efff;color:#315eb8;display:grid;place-items:center;font-weight:800}
-.welcome{border-radius:23px;padding:32px;color:white;background:linear-gradient(115deg,#203e78,#527bc1);position:relative;overflow:hidden;margin-bottom:22px}
-.welcome h1{font-size:29px;margin:10px 0}
-.welcome p{color:#e0e9fb;margin:6px 0}
-.welcome .date{font-size:13px;color:#d0def5}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:18px 0}
 .stat,.panel,.item-card{background:#fff;border:1px solid #edf0f5;border-radius:17px;padding:20px}
 .stat-label{color:#8993a5;font-size:13px}
@@ -142,24 +230,48 @@ h1,h2,h3{font-family:Manrope,sans-serif;letter-spacing:-.6px}
 .chat-placeholder{background:linear-gradient(135deg,#f1f5ff,#fff);border:1px solid #e7edf8;border-radius:17px;padding:26px}
 .badge{display:inline-block;background:#edf3ff;color:#315eb8;border-radius:20px;padding:5px 10px;font-size:11px;font-weight:700}
 .mobile-nav{display:none}
-.splash{min-height:100vh;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:28px;background:linear-gradient(125deg,#dce9ff,#edf4ff 45%,#f8f5ef);isolation:isolate}
-.splash:before,.splash:after{content:'';position:absolute;border-radius:50%;filter:blur(2px);z-index:-1;animation:floatGlow 12s ease-in-out infinite alternate}
-.splash:before{width:58vw;height:58vw;min-width:360px;min-height:360px;right:-12%;top:-22%;background:radial-gradient(circle,#9ebcf2a8,transparent 72%)}
-.splash:after{width:50vw;height:50vw;min-width:320px;min-height:320px;left:-15%;bottom:-25%;background:radial-gradient(circle,#f1d9b7a0,transparent 72%);animation-delay:-5s}
-.splash-card{width:min(900px,100%);text-align:center;padding:clamp(28px,6vw,68px);border:1px solid #ffffffb8;border-radius:34px;background:#ffffffa8;box-shadow:0 30px 100px #36517b18;backdrop-filter:blur(18px);animation:splashIn 1s both}
-.splash-brand{font:800 21px Manrope;color:#1c3769}
-.splash-kicker{margin:38px 0 12px;color:#6380ad;text-transform:uppercase;letter-spacing:3px;font-size:11px;font-weight:700}
-.splash h1{font-size:clamp(34px,6vw,62px);line-height:1.08;margin:0;color:#1c2d4c}
-.splash h1 em{font-style:normal;color:#4772b8}
-.splash-business{font:600 clamp(17px,2.4vw,23px) Manrope;color:#52637d;margin:19px 0 8px}
-.splash-location,.splash-date{color:#7d8ba1;font-size:14px}
-.splash-date{margin-top:32px;text-transform:capitalize}
-.splash-button{margin-top:32px;border:0;border-radius:14px;padding:15px 27px;background:#315eb8;color:#fff;font-weight:700;box-shadow:0 10px 25px #315eb83a}
-.splash-note{font-size:12px;color:#9aa5b5;margin-top:18px}
-@keyframes splashIn{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
-@keyframes floatGlow{from{transform:translate3d(-2%,0,0)}to{transform:translate3d(3%,4%,0)}}
-@media(max-width:850px){.sidebar{display:none}.main{padding:20px 15px 90px}.grid{grid-template-columns:1fr 1fr}.item-grid{grid-template-columns:1fr}.welcome{padding:24px}.welcome h1{font-size:24px}.auth-card{padding:24px}.mobile-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid #edf0f5;padding:6px;justify-content:space-around;z-index:5;overflow-x:auto}.mobile-nav button{font-size:10px;padding:9px 5px;text-align:center;white-space:nowrap;width:auto}.splash-card{border-radius:25px;padding:35px 22px}.splash-kicker{margin-top:28px}}
-@media(max-width:450px){.grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}}
+.theme-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px;margin-top:20px}
+.theme-card{border:1px solid #e7ebf2;background:white;border-radius:18px;padding:12px;text-align:left;transition:transform .25s,box-shadow .25s,border .25s;min-width:0}
+.theme-card:hover{transform:translateY(-4px);box-shadow:0 15px 35px #243b6418}
+.theme-card.selected{border:2px solid #4774c5;box-shadow:0 0 0 4px #4774c51a}
+.theme-preview{height:175px;border-radius:12px;overflow:hidden;position:relative;padding:15px;display:flex;flex-direction:column;justify-content:space-between;isolation:isolate}
+.theme-preview:before{content:'';position:absolute;inset:-40%;z-index:-1;background:radial-gradient(circle at 20% 30%,#ffffff66,transparent 30%),radial-gradient(circle at 80% 70%,#ffffff44,transparent 30%);animation:themeGlow 7s ease-in-out infinite alternate}
+.theme-preview:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(120deg,transparent 25%,#ffffff25 48%,transparent 70%);transform:translateX(-100%);animation:themeShine 5s ease-in-out infinite}
+.theme-preview-brand{font:800 13px Manrope;letter-spacing:1px}
+.theme-preview-title{font:800 clamp(18px,2.4vw,25px) Manrope;max-width:90%;line-height:1.08;animation:themeText 1s both}
+.theme-preview-bottom{display:flex;justify-content:space-between;align-items:center;font-size:10px;opacity:.8}
+.theme-preview-line{height:3px;width:42%;border-radius:5px;background:currentColor;opacity:.7}
+.theme-name{font:800 15px Manrope;margin:12px 2px 4px;color:#25344b}
+.theme-description{font-size:12px;color:#8993a5;margin:0 2px 8px;line-height:1.5}
+.theme-select-label{font-size:11px;font-weight:800;color:#315eb8;margin:0 2px 2px}
+.theme-category{display:inline-block;background:#edf3ff;color:#315eb8;padding:6px 10px;border-radius:20px;font-size:11px;font-weight:700;margin-bottom:12px}
+@keyframes themeGlow{from{transform:translate(-3%,-2%) rotate(0)}to{transform:translate(3%,3%) rotate(10deg)}}
+@keyframes themeShine{0%,55%{transform:translateX(-100%)}85%,100%{transform:translateX(100%)}}
+@keyframes themeText{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:850px){
+.sidebar{display:none}
+.main{padding:20px 15px 105px}
+.grid{grid-template-columns:1fr 1fr}
+.item-grid{grid-template-columns:1fr}
+.mobile-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e9edf4;padding:7px 5px calc(7px + env(safe-area-inset-bottom));justify-content:space-around;z-index:20;gap:2px;box-shadow:0 -8px 25px #172b4d0c}
+.mobile-nav button{flex:1;min-width:0;border:0;background:transparent;color:#788398;border-radius:12px;padding:7px 2px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10px;font-weight:700;white-space:normal;line-height:1.15}
+.mobile-nav button .nav-icon{font-size:20px;line-height:1.1}
+.mobile-nav button.active{background:#edf3ff;color:#315eb8}
+.theme-grid{grid-template-columns:1fr 1fr;gap:10px}
+.theme-preview{height:145px;padding:11px}
+.theme-name{font-size:13px}
+.theme-description{font-size:11px}
+}
+@media(max-width:520px){
+.grid{grid-template-columns:1fr 1fr;gap:9px}
+.stat{padding:15px}
+.stat-number{font-size:25px}
+.form-grid{grid-template-columns:1fr}
+.auth-card{padding:24px}
+.theme-grid{grid-template-columns:1fr}
+.theme-preview{height:170px}
+.topbar{margin-bottom:16px}
+}
 `;
 
 export default function App() {
@@ -178,8 +290,7 @@ export default function App() {
   const [formProfile, setFormProfile] = useState(emptyProfile);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [now, setNow] = useState(new Date());
-  const [showWelcome, setShowWelcome] = useState(true);
+  const [selectedTheme, setSelectedTheme] = useState("general-1");
 
   const [memberName, setMemberName] = useState("");
   const [memberRole, setMemberRole] = useState("");
@@ -200,7 +311,7 @@ export default function App() {
     const style = document.createElement("style");
     style.textContent = css;
     document.head.appendChild(style);
-    const timer = window.setInterval(() => setNow(new Date()), 60000);
+
     let active = true;
 
     supabase.auth.getSession().then(({ data }) => {
@@ -217,7 +328,6 @@ export default function App() {
       if (!active) return;
       if (session?.user) {
         setUser(session.user);
-        setShowWelcome(true);
         window.setTimeout(() => {
           if (active) loadAccount(session.user);
         }, 0);
@@ -228,14 +338,12 @@ export default function App() {
         setServices([]);
         setSchedules([]);
         setLeads([]);
-        setShowWelcome(true);
         setLoading(false);
       }
     });
 
     return () => {
       active = false;
-      window.clearInterval(timer);
       listener.subscription.unsubscribe();
       style.remove();
     };
@@ -271,7 +379,7 @@ export default function App() {
         city: metadata.city || "",
         district: metadata.district || "",
         phone: metadata.phone || "",
-        currency: metadata.currency || "RUB",
+        currency: metadata.currency || "EUR",
       };
 
       if (restored.owner_name && restored.business_name) {
@@ -294,12 +402,13 @@ export default function App() {
     }
 
     if (!currentProfile) {
-      setError("Профиль бизнеса не найден. Обратись к поддержке.");
+      setError("Профиль бизнеса не найден.");
       setLoading(false);
       return;
     }
 
     setProfile(currentProfile as Profile);
+    setSelectedTheme(currentProfile.design_theme || "general-1");
 
     const teamResult = await supabase
       .from("team_members")
@@ -390,6 +499,28 @@ export default function App() {
         password,
       });
       if (authError) setError(authError.message);
+    }
+
+    setBusy(false);
+  }
+
+  async function saveTheme(themeId: string) {
+    if (!profile) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+
+    const { error: updateError } = await supabase
+      .from("business_profiles")
+      .update({ design_theme: themeId })
+      .eq("id", profile.id);
+
+    if (updateError) {
+      setError("Не удалось сохранить тему: " + updateError.message);
+    } else {
+      setSelectedTheme(themeId);
+      setProfile({ ...profile, design_theme: themeId });
+      setNotice("Дизайн сохранён. Теперь выбранная тема закреплена за бизнесом.");
     }
 
     setBusy(false);
@@ -549,30 +680,20 @@ export default function App() {
     }
   }
 
-  const greeting =
-    now.getHours() < 12
-      ? "Доброе утро"
-      : now.getHours() < 18
-      ? "Добрый день"
-      : "Добрый вечер";
-
-  const dateText = now.toLocaleDateString("ru-RU", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-
   const currencySymbol =
-    currencies.find((c) => c.code === (profile?.currency || "RUB"))?.symbol || "₽";
+    currencies.find((c) => c.code === (profile?.currency || "EUR"))?.symbol || "€";
+
+  const themes = themeGroups[getThemeGroup(profile?.business_type || "")];
+  const currentTheme = themes.find((theme) => theme.id === selectedTheme) || themes[0];
 
   const nav = [
     { id: "home", label: "Обзор", icon: "⌂" },
     { id: "team", label: "Команда", icon: "♙" },
     { id: "services", label: "Услуги", icon: "◇" },
-    { id: "schedule", label: "Расписание", icon: "▦" },
-    { id: "leads", label: "Обращения", icon: "▤" },
-    { id: "assistant", label: "AI-администратор", icon: "✧" },
+    { id: "schedule", label: "График", icon: "▦" },
+    { id: "leads", label: "Заявки", icon: "▤" },
+    { id: "design", label: "Дизайн", icon: "✧" },
+    { id: "assistant", label: "AI", icon: "✳" },
   ];
 
   if (loading) {
@@ -588,20 +709,20 @@ export default function App() {
       <div className="auth-page">
         <form className="auth-card" onSubmit={handleAuth}>
           <div className="brand">BizPilot<span> AI</span></div>
-          <h1>{isRegister ? "Создайте аккаунт" : "С возвращением"}</h1>
+          <h1>{isRegister ? "Создайте аккаунт" : "Вход в аккаунт"}</h1>
           <p className="muted">
             {isRegister
-              ? "Настройте AI-администратора для своего бизнеса."
+              ? "Создайте рабочее пространство для своего бизнеса."
               : "Войдите в рабочее пространство бизнеса."}
           </p>
 
           {isRegister && (
             <>
               <div className="field">
-                <label>Ваше имя *</label>
+                <label>Имя владельца *</label>
                 <input required value={formProfile.owner_name}
                   onChange={(e) => setFormProfile({ ...formProfile, owner_name: e.target.value })}
-                  placeholder="Ваше имя" />
+                  placeholder="Имя и фамилия" />
               </div>
 
               <div className="field">
@@ -616,11 +737,14 @@ export default function App() {
                 <select value={formProfile.business_type}
                   onChange={(e) => setFormProfile({ ...formProfile, business_type: e.target.value })}>
                   <option value="">Выберите сферу</option>
+                  <option>Барбершоп</option>
                   <option>Салон красоты</option>
                   <option>Стоматология</option>
                   <option>Медицинский центр</option>
+                  <option>Массаж и SPA</option>
                   <option>Автосервис</option>
                   <option>Фитнес-клуб</option>
+                  <option>Образование</option>
                   <option>Магазин</option>
                   <option>Другое</option>
                 </select>
@@ -663,7 +787,7 @@ export default function App() {
                 <label>Телефон *</label>
                 <input required value={formProfile.phone}
                   onChange={(e) => setFormProfile({ ...formProfile, phone: e.target.value })}
-                  placeholder="+992..." />
+                  placeholder="+..." />
               </div>
             </>
           )}
@@ -691,7 +815,7 @@ export default function App() {
 
           <div style={{ textAlign: "center", marginTop: 15 }}>
             <span className="muted">
-              {isRegister ? "Уже есть аккаунт?" : "Впервые в BizPilot AI?"}
+              {isRegister ? "Уже есть аккаунт?" : "Нет аккаунта?"}
             </span>{" "}
             <button type="button" className="link"
               onClick={() => {
@@ -713,30 +837,9 @@ export default function App() {
         <div className="auth-card">
           <div className="brand">BizPilot<span> AI</span></div>
           <h2>Профиль бизнеса не найден</h2>
-          <p className="muted">Выйди из аккаунта и войди снова. Если проблема останется, сообщи нам.</p>
+          <p className="muted">Выйдите из аккаунта и войдите снова.</p>
           {error && <div className="error">{error}</div>}
           <button className="primary" onClick={logout}>Выйти</button>
-        </div>
-      </div>
-    );
-  }
-
-  if (showWelcome) {
-    return (
-      <div className="splash">
-        <div className="splash-card">
-          <div className="splash-brand">BizPilot<span> AI</span></div>
-          <div className="splash-kicker">Ваше пространство для роста</div>
-          <h1>{greeting},<br /><em>{profile.owner_name}</em>!</h1>
-          <div className="splash-business">{profile.business_name}</div>
-          <div className="splash-location">
-            {[profile.city, profile.country].filter(Boolean).join(", ")}
-          </div>
-          <div className="splash-date">{dateText}</div>
-          <button className="splash-button" onClick={() => setShowWelcome(false)}>
-            Перейти в кабинет <span aria-hidden="true">→</span>
-          </button>
-          <div className="splash-note">BizPilot AI · Ваш бизнес под контролем</div>
         </div>
       </div>
     );
@@ -750,7 +853,7 @@ export default function App() {
         {nav.map((item) => (
           <button key={item.id}
             className={`nav-btn ${section === item.id ? "active" : ""}`}
-            onClick={() => setSection(item.id)}>
+            onClick={() => { setSection(item.id); setError(""); setNotice(""); }}>
             {item.icon}　{item.label}
           </button>
         ))}
@@ -763,10 +866,10 @@ export default function App() {
       <main className="main">
         <div className="topbar">
           <div>
-            <small>Рабочее пространство</small>
-            <div style={{ fontWeight: 700, marginTop: 4 }}>{profile.business_name}</div>
+            <small>Панель управления</small>
+            <div style={{ fontWeight: 800, marginTop: 4 }}>{profile.business_name}</div>
           </div>
-          <div className="avatar">{profile.owner_name.charAt(0).toUpperCase()}</div>
+          <div className="avatar">{profile.business_name.charAt(0).toUpperCase()}</div>
         </div>
 
         {error && <div className="error">{error}</div>}
@@ -774,12 +877,12 @@ export default function App() {
 
         {section === "home" && (
           <>
-            <section className="welcome">
-              <div className="date">{dateText}</div>
-              <h1>{greeting}, {profile.owner_name}!</h1>
-              <p>{profile.business_name} {profile.city ? `· ${profile.city}` : ""}</p>
-              <p>Ваше рабочее пространство BizPilot AI готово.</p>
-            </section>
+            <div style={{ marginBottom: 22 }}>
+              <h1 style={{ margin: "0 0 7px", fontSize: 27 }}>Обзор бизнеса</h1>
+              <p className="muted" style={{ margin: 0 }}>
+                Основные показатели и инструменты управления.
+              </p>
+            </div>
 
             <div className="grid">
               <div className="stat">
@@ -791,7 +894,7 @@ export default function App() {
                 <div className="stat-number">{services.length}</div>
               </div>
               <div className="stat">
-                <div className="stat-label">Обращения</div>
+                <div className="stat-label">Заявки</div>
                 <div className="stat-number">{leads.length}</div>
               </div>
             </div>
@@ -799,7 +902,7 @@ export default function App() {
             <section className="panel">
               <h2>Публичная страница бизнеса</h2>
               <p className="muted">
-                Это ваша страница для клиентов. Отправьте им ссылку, чтобы они могли посмотреть услуги и команду.
+                Страница для клиентов с информацией о компании, услугах и команде.
               </p>
 
               {profile.slug ? (
@@ -829,18 +932,14 @@ export default function App() {
                   </div>
                 </>
               ) : (
-                <p className="muted">
-                  Публичная ссылка ещё не создана. Проверьте наличие slug в профиле бизнеса.
-                </p>
+                <p className="muted">Публичная ссылка ещё не создана.</p>
               )}
             </section>
 
             <section className="panel">
-              <h2>Последние обращения</h2>
+              <h2>Последние заявки</h2>
               {leads.length === 0 ? (
-                <div className="empty">
-                  Пока нет обращений. Здесь будут отображаться запросы клиентов.
-                </div>
+                <div className="empty">Новых заявок пока нет.</div>
               ) : (
                 leads.slice(0, 5).map((lead) => (
                   <div className="lead" key={lead.id}>
@@ -856,11 +955,93 @@ export default function App() {
           </>
         )}
 
+        {section === "design" && (
+          <>
+            <section className="panel">
+              <h2>Дизайн публичного сайта</h2>
+              <p className="muted">
+                Выберите оформление для страницы вашей компании. Доступны пять вариантов, подобранных для вашей сферы деятельности.
+              </p>
+              <div className="theme-category">
+                {profile.business_type || "Общий бизнес"} · 5 дизайнов
+              </div>
+
+              <div className="theme-grid">
+                {themes.map((theme) => (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    className={`theme-card ${selectedTheme === theme.id ? "selected" : ""}`}
+                    onClick={() => setSelectedTheme(theme.id)}
+                  >
+                    <div
+                      className="theme-preview"
+                      style={{
+                        background: `linear-gradient(135deg, ${theme.colors[0]}, ${theme.colors[2]})`,
+                        color: theme.colors[2] === "#f0f2f4" || theme.colors[2].startsWith("#e") || theme.colors[2].startsWith("#f") ? "#202b39" : "#ffffff"
+                      }}
+                    >
+                      <div className="theme-preview-brand">{profile.business_name.toUpperCase()}</div>
+                      <div className="theme-preview-title">
+                        {theme.name === "Gentleman" || theme.name === "Old Money" ? "YOUR STYLE" :
+                         theme.name === "White Luxury" || theme.name === "Diamond Smile" ? "YOUR SMILE" :
+                         theme.name === "Beige Luxury" || theme.name === "Rose Atelier" ? "YOUR BEAUTY" :
+                         theme.name === "Zen Luxury" || theme.name === "Nature Wellness" ? "YOUR RELAX" :
+                         theme.name === "Performance" || theme.name === "Racing" ? "YOUR CAR" :
+                         profile.business_name}
+                      </div>
+                      <div className="theme-preview-bottom">
+                        <span>DISCOVER · BOOK · ENJOY</span>
+                        <span className="theme-preview-line" style={{ background: theme.colors[1] }} />
+                      </div>
+                    </div>
+                    <div className="theme-name">{theme.name}</div>
+                    <p className="theme-description">{theme.description}</p>
+                    <div className="theme-select-label">
+                      {selectedTheme === theme.id ? "✓ ВЫБРАНА" : "ВЫБРАТЬ ЭТУ ТЕМУ"}
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div style={{
+                marginTop: 22,
+                padding: 17,
+                borderRadius: 14,
+                background: "#f5f7fb",
+                border: "1px solid #e8edf5"
+              }}>
+                <div style={{ fontWeight: 800, marginBottom: 7 }}>Выбранный дизайн: {currentTheme.name}</div>
+                <div className="muted" style={{ fontSize: 13 }}>{currentTheme.description}</div>
+                <div style={{ display: "flex", gap: 8, marginTop: 13 }}>
+                  {currentTheme.colors.map((color, index) => (
+                    <div key={index} style={{
+                      width: 30,
+                      height: 30,
+                      borderRadius: 50,
+                      background: color,
+                      border: "1px solid #00000012"
+                    }} />
+                  ))}
+                </div>
+                <button
+                  className="primary"
+                  style={{ marginTop: 17, width: "100%" }}
+                  disabled={busy}
+                  onClick={() => saveTheme(selectedTheme)}
+                >
+                  {busy ? "Сохраняем…" : "Сохранить выбранный дизайн"}
+                </button>
+              </div>
+            </section>
+          </>
+        )}
+
         {section === "team" && (
           <>
             <section className="panel">
               <h2>Добавить сотрудника</h2>
-              <p className="muted">Добавляй врачей, мастеров, специалистов и других сотрудников.</p>
+              <p className="muted">Добавляйте специалистов своей компании.</p>
               <form onSubmit={addMember}>
                 <div className="form-grid">
                   <div className="field">
@@ -917,9 +1098,9 @@ export default function App() {
             </section>
 
             <section className="panel">
-              <h2>Моя команда · {members.length}</h2>
+              <h2>Команда · {members.length}</h2>
               {members.length === 0 ? (
-                <div className="empty">Пока нет сотрудников. Добавь первого специалиста выше.</div>
+                <div className="empty">Сотрудников пока нет.</div>
               ) : (
                 <div className="item-grid">
                   {members.map((member) => (
@@ -978,7 +1159,7 @@ export default function App() {
             <section className="panel">
               <h2>Услуги бизнеса · {services.length}</h2>
               {services.length === 0 ? (
-                <div className="empty">Пока нет услуг. Добавь первую услугу выше.</div>
+                <div className="empty">Услуг пока нет.</div>
               ) : (
                 <div className="item-grid">
                   {services.map((service) => (
@@ -1006,16 +1187,16 @@ export default function App() {
           <>
             <section className="panel">
               <h2>Рабочее расписание</h2>
-              <p className="muted">Добавляй рабочие часы или выходные для каждого специалиста.</p>
+              <p className="muted">Настройте рабочие часы и выходные для специалистов.</p>
               {members.length === 0 ? (
-                <div className="empty">Сначала добавь сотрудников в разделе «Команда».</div>
+                <div className="empty">Сначала добавьте сотрудников в разделе «Команда».</div>
               ) : (
                 <form onSubmit={addSchedule}>
                   <div className="field">
                     <label>Сотрудник</label>
                     <select required value={scheduleStaff}
                       onChange={(e) => setScheduleStaff(e.target.value)}>
-                      <option value="">Выбери сотрудника</option>
+                      <option value="">Выберите сотрудника</option>
                       {members.map((member) => (
                         <option key={member.id} value={member.id}>{member.name}</option>
                       ))}
@@ -1096,10 +1277,10 @@ export default function App() {
 
         {section === "leads" && (
           <section className="panel">
-            <h2>Обращения клиентов</h2>
-            <p className="muted">Здесь будут собираться обращения, поступившие вашему AI-администратору.</p>
+            <h2>Заявки клиентов</h2>
+            <p className="muted">Здесь отображаются заявки, поступившие в вашу компанию.</p>
             {leads.length === 0 ? (
-              <div className="empty">Обращений пока нет.</div>
+              <div className="empty">Заявок пока нет.</div>
             ) : (
               leads.map((lead) => (
                 <div className="lead" key={lead.id}>
@@ -1118,12 +1299,12 @@ export default function App() {
             <h2>AI-администратор</h2>
             <div className="chat-placeholder">
               <div style={{ fontSize: 34, color: "#527bc1" }}>✧</div>
-              <h2 style={{ marginTop: 12 }}>Ваш цифровой администратор</h2>
+              <h2 style={{ marginTop: 12 }}>Цифровой администратор</h2>
               <p className="muted">
-                Здесь будет настраиваться AI-администратор, который сможет отвечать на вопросы клиентов, рассказывать об услугах и принимать заявки.
+                Здесь будут настраиваться ответы AI-администратора, консультации клиентов и приём заявок.
               </p>
               <p className="muted">
-                Подключение настоящего AI, проверку свободного времени и автоматическую запись сделаем следующим этапом.
+                Подключение настоящего AI и автоматическую запись необходимо реализовать отдельно.
               </p>
             </div>
           </section>
@@ -1132,11 +1313,13 @@ export default function App() {
 
       <nav className="mobile-nav">
         {nav.map((item) => (
-          <button key={item.id}
-            className="nav-btn"
-            style={{ color: section === item.id ? "#315eb8" : "#657187" }}
-            onClick={() => setSection(item.id)}>
-            {item.icon} {item.label}
+          <button
+            key={item.id}
+            className={section === item.id ? "active" : ""}
+            onClick={() => { setSection(item.id); setError(""); setNotice(""); }}
+          >
+            <span className="nav-icon">{item.icon}</span>
+            <span>{item.label}</span>
           </button>
         ))}
       </nav>
