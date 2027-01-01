@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
@@ -14,9 +13,9 @@ type Profile = {
   district: string;
   phone: string;
   currency?: string | null;
-  slug: string;
-  design_theme?: string;
-  design_settings?: Record<string, unknown>;
+  slug: string | null;
+  theme_id?: string | null;
+  design_theme?: string | null;
 };
 
 type Member = {
@@ -52,15 +51,17 @@ type Lead = {
   message: string | null;
   status: string | null;
   created_at: string;
+  archived_at?: string | null;
 };
 
-type Theme = {
-  id: string;
+type ThemeSeed = {
   name: string;
   description: string;
   colors: [string, string, string];
-  style: string;
+  image: string;
 };
+
+type Theme = ThemeSeed & { id: string };
 
 const emptyProfile = {
   owner_name: "",
@@ -74,13 +75,8 @@ const emptyProfile = {
 };
 
 const days = [
-  "Воскресенье",
-  "Понедельник",
-  "Вторник",
-  "Среда",
-  "Четверг",
-  "Пятница",
-  "Суббота",
+  "Воскресенье", "Понедельник", "Вторник", "Среда",
+  "Четверг", "Пятница", "Суббота",
 ];
 
 const currencies = [
@@ -92,75 +88,88 @@ const currencies = [
   { code: "UZS", symbol: "so'm" },
 ];
 
-const themeGroups: Record<string, Theme[]> = {
+const photo = (id: string) =>
+  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1000&q=85`;
+
+const FALLBACK_IMAGE =
+  "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1000&q=85";
+
+const themeSeeds: Record<string, ThemeSeed[]> = {
   dental: [
-    { id: "dental-1", name: "White Luxury", description: "Белый мрамор, золото и мягкое свечение", colors: ["#f8f6f1", "#c5a66c", "#253449"], style: "luxury" },
-    { id: "dental-2", name: "Medical Premium", description: "Чистый медицинский стиль и плавные переходы", colors: ["#edf7f8", "#4b9ba2", "#193d50"], style: "medical" },
-    { id: "dental-3", name: "Nordic Clinic", description: "Скандинавский минимализм", colors: ["#f1f3f0", "#9aa99b", "#38463e"], style: "nordic" },
-    { id: "dental-4", name: "Diamond Smile", description: "Световые эффекты и сияющие детали", colors: ["#f4f7ff", "#83a8e8", "#263c66"], style: "diamond" },
-    { id: "dental-5", name: "Modern Dental", description: "Технологичный современный дизайн", colors: ["#101e31", "#4c9bd4", "#e7f2ff"], style: "modern" },
+    { name: "White Luxury", description: "Белая клиника, мрамор и золотые детали", colors: ["#f8f6f1", "#c5a66c", "#253449"], image: photo("photo-1606811841689-23dfddce3e95") },
+    { name: "Medical Premium", description: "Современная медицинская эстетика", colors: ["#edf7f8", "#4b9ba2", "#193d50"], image: photo("photo-1609840114035-3c981b782dfe") },
+    { name: "Nordic Clinic", description: "Спокойный скандинавский минимализм", colors: ["#f1f3f0", "#9aa99b", "#38463e"], image: photo("photo-1629909613654-28e377c37b09") },
+    { name: "Diamond Smile", description: "Светлый дизайн с сияющими акцентами", colors: ["#f4f7ff", "#83a8e8", "#263c66"], image: photo("photo-1606265752439-1f18756aa84") },
+    { name: "Modern Dental", description: "Технологичная стоматология", colors: ["#101e31", "#4c9bd4", "#e7f2ff"], image: photo("photo-1629909615184-74f495363b67") },
   ],
   barber: [
-    { id: "barber-1", name: "Gentleman", description: "Чёрный цвет и бронзовые детали", colors: ["#171717", "#b28a54", "#f0e5d2"], style: "gentleman" },
-    { id: "barber-2", name: "Old Money", description: "Винтажная роскошь и благородные оттенки", colors: ["#25241f", "#9c865e", "#eee6d6"], style: "oldmoney" },
-    { id: "barber-3", name: "Industrial", description: "Бетон, металл и контраст", colors: ["#292d31", "#a9a9a9", "#f2eee8"], style: "industrial" },
-    { id: "barber-4", name: "Modern Barber", description: "Графитовый минимализм", colors: ["#171c24", "#527ca5", "#e8edf2"], style: "modern" },
-    { id: "barber-5", name: "Royal Barber", description: "Тёмный бархат и золотые акценты", colors: ["#17121a", "#c5a05c", "#f3e8d2"], style: "royal" },
+    { name: "Gentleman", description: "Классический мужской стиль", colors: ["#171717", "#b28a54", "#f0e5d2"], image: photo("photo-1503951914875-452162b0f3f1") },
+    { name: "Old Money", description: "Винтажная роскошь", colors: ["#25241f", "#9c865e", "#eee6d6"], image: photo("photo-1621605815971-fbc98d665033") },
+    { name: "Industrial", description: "Бетон, металл и контраст", colors: ["#292d31", "#a9a9a9", "#f2eee8"], image: photo("photo-1599351431202-1e0f0137899a") },
+    { name: "Modern Barber", description: "Графитовый минимализм", colors: ["#171c24", "#527ca5", "#e8edf2"], image: photo("photo-1512690459411-b9245aed614b") },
+    { name: "Royal Barber", description: "Тёмный бархат и золото", colors: ["#17121a", "#c5a05c", "#f3e8d2"], image: photo("photo-1585747860715-2ba37e788b70") },
   ],
   beauty: [
-    { id: "beauty-1", name: "Beige Luxury", description: "Бежевый, шампань и элегантная типографика", colors: ["#f4eee6", "#b69a79", "#463a32"], style: "beige" },
-    { id: "beauty-2", name: "Rose Atelier", description: "Пудровые оттенки и мягкая анимация", colors: ["#f8e9eb", "#c78e9c", "#573c47"], style: "rose" },
-    { id: "beauty-3", name: "Minimal Beauty", description: "Воздушный минимализм", colors: ["#f8f8f5", "#aaa99c", "#30332f"], style: "minimal" },
-    { id: "beauty-4", name: "Glamour", description: "Глянцевый премиальный стиль", colors: ["#211a20", "#d0a6ae", "#f5e9ec"], style: "glamour" },
-    { id: "beauty-5", name: "Botanical", description: "Природные оттенки и спокойная атмосфера", colors: ["#e9eee5", "#879c7b", "#354437"], style: "botanical" },
+    { name: "Beige Luxury", description: "Бежевый, шампань и элегантность", colors: ["#f4eee6", "#b69a79", "#463a32"], image: photo("photo-1522337360788-8b13dee7a37e") },
+    { name: "Rose Atelier", description: "Пудровые оттенки", colors: ["#f8e9eb", "#c78e9c", "#573c47"], image: photo("photo-1560066984-138dadb4c035") },
+    { name: "Minimal Beauty", description: "Воздушный минимализм", colors: ["#f8f8f5", "#aaa99c", "#30332f"], image: photo("photo-1487412720507-e7ab37603c6f") },
+    { name: "Glamour", description: "Глянцевый премиальный стиль", colors: ["#211a20", "#d0a6ae", "#f5e9ec"], image: photo("photo-1524250502761-1ac6f2e30d43") },
+    { name: "Botanical", description: "Природные оттенки", colors: ["#e9eee5", "#879c7b", "#354437"], image: photo("photo-1516975080664-ed2fc6a32937") },
   ],
   spa: [
-    { id: "spa-1", name: "Zen Luxury", description: "Тёмный зелёный и золото", colors: ["#17251e", "#b59a68", "#eee7d9"], style: "zen" },
-    { id: "spa-2", name: "Oriental Spa", description: "Восточная эстетика и тёплые оттенки", colors: ["#30201d", "#c28b57", "#f0dfc7"], style: "oriental" },
-    { id: "spa-3", name: "Nature Wellness", description: "Природная палитра и органические формы", colors: ["#e9eee5", "#839b7d", "#34483b"], style: "nature" },
-    { id: "spa-4", name: "Pure Relax", description: "Светлый спокойный минимализм", colors: ["#f5f2ec", "#b7a99a", "#4c4943"], style: "relax" },
-    { id: "spa-5", name: "Premium Retreat", description: "Атмосфера дорогого курорта", colors: ["#202a2b", "#b89a72", "#eee8dd"], style: "retreat" },
+    { name: "Zen Luxury", description: "Тёмно-зелёный и золото", colors: ["#17251e", "#b59a68", "#eee7d9"], image: photo("photo-1540555700478-4be289fbecef") },
+    { name: "Oriental Spa", description: "Восточная эстетика", colors: ["#30201d", "#c28b57", "#f0dfc7"], image: photo("photo-1544161515-4ab6ce6db874") },
+    { name: "Nature Wellness", description: "Природная атмосфера", colors: ["#e9eee5", "#839b7d", "#34483b"], image: photo("photo-1519823551278-64ac92734fb1") },
+    { name: "Pure Relax", description: "Светлый спокойный минимализм", colors: ["#f5f2ec", "#b7a99a", "#4c4943"], image: photo("photo-1600334129128-685c5582fd35") },
+    { name: "Premium Retreat", description: "Эстетика дорогого курорта", colors: ["#202a2b", "#b89a72", "#eee8dd"], image: photo("photo-1519823551278-64ac92734fb1") },
   ],
   auto: [
-    { id: "auto-1", name: "Performance", description: "Графит и спортивные акценты", colors: ["#171c23", "#df5c42", "#f0f2f4"], style: "performance" },
-    { id: "auto-2", name: "Racing", description: "Динамика и контраст", colors: ["#151515", "#e43b36", "#eeeeee"], style: "racing" },
-    { id: "auto-3", name: "Black Garage", description: "Тёмный индустриальный стиль", colors: ["#17191b", "#a3a9ae", "#f1f1ef"], style: "garage" },
-    { id: "auto-4", name: "Precision Auto", description: "Технологичный сине-графитовый стиль", colors: ["#172536", "#4d91c4", "#e8f0f7"], style: "precision" },
-    { id: "auto-5", name: "Elite Motors", description: "Премиальный автомобильный дизайн", colors: ["#171a20", "#b49a6a", "#eee9df"], style: "elite" },
+    { name: "Performance", description: "Спортивный автомобильный стиль", colors: ["#171c23", "#df5c42", "#f0f2f4"], image: photo("photo-1486262715619-67b85e0b08d3") },
+    { name: "Racing", description: "Динамика и контраст", colors: ["#151515", "#e43b36", "#eeeeee"], image: photo("photo-1487754180451-c456f719a1fc") },
+    { name: "Black Garage", description: "Тёмный индустриальный дизайн", colors: ["#17191b", "#a3a9ae", "#f1f1ef"], image: photo("photo-1632823471565-1ecdf5c6e4a4") },
+    { name: "Precision Auto", description: "Технологичный сине-графитовый стиль", colors: ["#172536", "#4d91c4", "#e8f0f7"], image: photo("photo-1492144534655-ae79c964c9d7") },
+    { name: "Elite Motors", description: "Премиальный автомобильный дизайн", colors: ["#171a20", "#b49a6a", "#eee9df"], image: photo("photo-1503376780353-7e6692767b70") },
   ],
   medical: [
-    { id: "medical-1", name: "Clinical White", description: "Чистый и строгий медицинский дизайн", colors: ["#f7fafb", "#4a9ca5", "#244452"], style: "clinical" },
-    { id: "medical-2", name: "Health Premium", description: "Премиальная клиника", colors: ["#eaf2f4", "#779ca5", "#263b49"], style: "health" },
-    { id: "medical-3", name: "Nordic Health", description: "Спокойный скандинавский стиль", colors: ["#f1f4ef", "#8ba18d", "#35443a"], style: "nordic" },
-    { id: "medical-4", name: "Modern Care", description: "Современная цифровая медицина", colors: ["#172c40", "#55a4bd", "#edf5fa"], style: "care" },
-    { id: "medical-5", name: "Soft Clinic", description: "Мягкие оттенки и лёгкие переходы", colors: ["#f4f0ed", "#b99b91", "#51413d"], style: "soft" },
+    { name: "Clinical White", description: "Чистый медицинский дизайн", colors: ["#f7fafb", "#4a9ca5", "#244452"], image: photo("photo-1519494026892-80bbd2d6fd0d") },
+    { name: "Health Premium", description: "Премиальная клиника", colors: ["#eaf2f4", "#779ca5", "#263b49"], image: photo("photo-1516549655169-df83a0774514") },
+    { name: "Nordic Health", description: "Скандинавское спокойствие", colors: ["#f1f4ef", "#8ba18d", "#35443a"], image: photo("photo-1538108149393-fbbd81895907") },
+    { name: "Modern Care", description: "Современная цифровая медицина", colors: ["#172c40", "#55a4bd", "#edf5fa"], image: photo("photo-1551076805-e1869033e561") },
+    { name: "Soft Clinic", description: "Мягкие оттенки и плавность", colors: ["#f4f0ed", "#b99b91", "#51413d"], image: photo("photo-1576091160399-112ba8d25d1d") },
   ],
   fitness: [
-    { id: "fitness-1", name: "Athletic", description: "Спортивный контрастный дизайн", colors: ["#171b20", "#c8f05a", "#f2f3ed"], style: "athletic" },
-    { id: "fitness-2", name: "Power", description: "Мощная типографика и энергия", colors: ["#202020", "#f06439", "#f5eee7"], style: "power" },
-    { id: "fitness-3", name: "Urban Gym", description: "Городской индустриальный стиль", colors: ["#282b30", "#8ca2b5", "#f0f1f2"], style: "urban" },
-    { id: "fitness-4", name: "Wellness Fit", description: "Здоровье, баланс и движение", colors: ["#eaf0e8", "#78977d", "#34443a"], style: "wellness" },
-    { id: "fitness-5", name: "Elite Club", description: "Премиальный фитнес-клуб", colors: ["#171923", "#b9a16d", "#f0e9d9"], style: "elite" },
+    { name: "Athletic", description: "Спортивный контраст", colors: ["#171b20", "#c8f05a", "#f2f3ed"], image: photo("photo-1534438327276-14e5300c3a48") },
+    { name: "Power", description: "Энергия и мощная типографика", colors: ["#202020", "#f06439", "#f5eee7"], image: photo("photo-1517836357463-d25dfeac3438") },
+    { name: "Urban Gym", description: "Городской индустриальный стиль", colors: ["#282b30", "#8ca2b5", "#f0f1f2"], image: photo("photo-1534258936925-c58bed479fcb") },
+    { name: "Wellness Fit", description: "Здоровье и баланс", colors: ["#eaf0e8", "#78977d", "#34443a"], image: photo("photo-1571019613454-1cb2f99b2d8b") },
+    { name: "Elite Club", description: "Премиальный фитнес-клуб", colors: ["#171923", "#b9a16d", "#f0e9d9"], image: photo("photo-1540497077202-7c8a3999166f") },
   ],
   education: [
-    { id: "education-1", name: "Academy", description: "Строгий академический стиль", colors: ["#17263d", "#c5a66c", "#f3eee4"], style: "academy" },
-    { id: "education-2", name: "Creative School", description: "Яркий современный дизайн", colors: ["#f5eee6", "#e28d62", "#39333d"], style: "creative" },
-    { id: "education-3", name: "Knowledge", description: "Минимализм и ясная структура", colors: ["#f4f6fa", "#6687bd", "#273750"], style: "knowledge" },
-    { id: "education-4", name: "Future Lab", description: "Технологичный стиль", colors: ["#111c31", "#6a82df", "#e9efff"], style: "future" },
-    { id: "education-5", name: "Classic School", description: "Классический элегантный дизайн", colors: ["#eee9df", "#8c8069", "#39352f"], style: "classic" },
+    { name: "Academy", description: "Академический стиль", colors: ["#17263d", "#c5a66c", "#f3eee4"], image: photo("photo-1509062522246-3755977927d7") },
+    { name: "Creative School", description: "Яркий современный дизайн", colors: ["#f5eee6", "#e28d62", "#39333d"], image: photo("photo-1503676260728-1c00da094a0b") },
+    { name: "Knowledge", description: "Ясная минималистичная структура", colors: ["#f4f6fa", "#6687bd", "#273750"], image: photo("photo-1523050854058-8df90110c9f1") },
+    { name: "Future Lab", description: "Технологичное образование", colors: ["#111c31", "#6a82df", "#e9efff"], image: photo("photo-1427504494785-3a9ca7044f45") },
+    { name: "Classic School", description: "Классический элегантный дизайн", colors: ["#eee9df", "#8c8069", "#39352f"], image: photo("photo-1509062522246-3755977927d7") },
   ],
   general: [
-    { id: "general-1", name: "Modern Premium", description: "Современный премиальный дизайн", colors: ["#171c28", "#b69a69", "#f1eee8"], style: "premium" },
-    { id: "general-2", name: "Nordic Minimal", description: "Светлый скандинавский стиль", colors: ["#f2f4f1", "#9aa89b", "#38443c"], style: "nordic" },
-    { id: "general-3", name: "Urban", description: "Современный городской дизайн", colors: ["#20252c", "#7293b4", "#edf1f5"], style: "urban" },
-    { id: "general-4", name: "Elegant", description: "Элегантная типографика и мягкие цвета", colors: ["#f3ece7", "#b38c79", "#493b35"], style: "elegant" },
-    { id: "general-5", name: "Bold", description: "Выразительный контрастный дизайн", colors: ["#171717", "#d1a34b", "#f5f0e6"], style: "bold" },
+    { name: "Modern Premium", description: "Современный премиальный дизайн", colors: ["#171c28", "#b69a69", "#f1eee8"], image: photo("photo-1497366754035-f200968a6e72") },
+    { name: "Nordic Minimal", description: "Скандинавский минимализм", colors: ["#f2f4f1", "#9aa89b", "#38443c"], image: photo("photo-1497366811353-6870744d04b2") },
+    { name: "Urban", description: "Современный городской дизайн", colors: ["#20252c", "#7293b4", "#edf1f5"], image: photo("photo-1497366216548-37526070297c") },
+    { name: "Elegant", description: "Элегантная типографика", colors: ["#f3ece7", "#b38c79", "#493b35"], image: photo("photo-1497366858526-0766cadbe8fa") },
+    { name: "Bold", description: "Выразительный контраст", colors: ["#171717", "#d1a34b", "#f5f0e6"], image: photo("photo-1497366754035-f200968a6e72") },
   ],
+};
+
+const FALLBACK_THEME: Theme = {
+  id: "fallback",
+  name: "—",
+  description: "",
+  colors: ["#cfd6e4", "#9aa6bc", "#3a4659"],
+  image: FALLBACK_IMAGE,
 };
 
 function getThemeGroup(type: string): string {
   const value = (type || "").toLowerCase();
-
   if (value.includes("стомат") || value.includes("dental")) return "dental";
   if (value.includes("барбер") || value.includes("barber")) return "barber";
   if (value.includes("салон") || value.includes("красот") || value.includes("beauty")) return "beauty";
@@ -169,7 +178,6 @@ function getThemeGroup(type: string): string {
   if (value.includes("медицин") || value.includes("клиник") || value.includes("medical")) return "medical";
   if (value.includes("фитнес") || value.includes("спорт") || value.includes("fitness")) return "fitness";
   if (value.includes("образован") || value.includes("школ") || value.includes("обучен")) return "education";
-
   return "general";
 }
 
@@ -177,8 +185,7 @@ const css = `
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 *{box-sizing:border-box}
 body{margin:0;background:#f5f7fb;color:#19243a;font-family:'DM Sans',sans-serif}
-button,input,select,textarea{font:inherit}
-button{cursor:pointer}
+button,input,select,textarea{font:inherit}button{cursor:pointer}
 .auth-page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,#f7f9ff,#eaf1ff)}
 .auth-card{width:100%;max-width:510px;background:white;padding:35px;border-radius:25px;box-shadow:0 20px 70px #253c6415}
 .brand{font-family:Manrope,sans-serif;font-size:25px;font-weight:800;letter-spacing:-1px;color:#1c3769}
@@ -188,8 +195,8 @@ h1,h2,h3{font-family:Manrope,sans-serif;letter-spacing:-.6px}
 .field{display:flex;flex-direction:column;gap:7px;margin:13px 0}
 .field label{font-size:13px;font-weight:600;color:#596579}
 .field input,.field select,.field textarea{width:100%;border:1px solid #e3e8f0;background:#fbfcfe;border-radius:11px;padding:12px 13px;outline:none;color:#19243a}
-.field input:focus,.field select:focus,.field textarea:focus{border-color:#7797e5}
-.primary{border:0;background:#315eb8;color:white;border-radius:11px;padding:12px 18px;font-weight:700}
+.field input:focus,.field select:focus{border-color:#7797e5}
+.primary{border:0;background:#315eb8;color:white;border-radius:11px;padding:12px 18px;font-weight:700;text-decoration:none}
 .primary:hover{background:#244c9d}
 .primary:disabled{opacity:.6;cursor:not-allowed}
 .secondary{border:1px solid #dfe6f2;background:#fff;color:#315eb8;border-radius:11px;padding:11px 15px;font-weight:600}
@@ -202,7 +209,7 @@ h1,h2,h3{font-family:Manrope,sans-serif;letter-spacing:-.6px}
 .sidebar{width:245px;background:#fff;border-right:1px solid #edf0f5;padding:27px 17px;display:flex;flex-direction:column;flex-shrink:0}
 .sidebar .brand{padding:0 12px 32px}
 .nav-label{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:#a1aabc;padding:0 12px;margin:12px 0}
-.nav-btn{width:100%;border:0;background:transparent;color:#657187;text-align:left;padding:13px;border-radius:11px;margin:3px 0;font-weight:600;transition:background .2s,color .2s}
+.nav-btn{width:100%;border:0;background:transparent;color:#657187;text-align:left;padding:13px;border-radius:11px;margin:3px 0;font-weight:600;transition:.2s}
 .nav-btn:hover{background:#f4f6fb}
 .nav-btn.active{background:#edf3ff;color:#315eb8}
 .sidebar-bottom{margin-top:auto}
@@ -210,7 +217,7 @@ h1,h2,h3{font-family:Manrope,sans-serif;letter-spacing:-.6px}
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:26px}
 .topbar small{color:#929bad}
 .avatar{width:42px;height:42px;border-radius:50%;background:#e8efff;color:#315eb8;display:grid;place-items:center;font-weight:800}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:18px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:18px 0}
 .stat,.panel,.item-card{background:#fff;border:1px solid #edf0f5;border-radius:17px;padding:20px}
 .stat-label{color:#8993a5;font-size:13px}
 .stat-number{font:800 29px Manrope;margin-top:10px}
@@ -225,52 +232,42 @@ h1,h2,h3{font-family:Manrope,sans-serif;letter-spacing:-.6px}
 .lead:last-child{border:0}
 .lead strong{display:block;margin-bottom:5px}
 .lead small{color:#8b95a7}
+.lead-row{display:flex;gap:11px;align-items:flex-start}
+.lead-row input[type="checkbox"]{margin-top:4px;flex-shrink:0;width:16px;height:16px}
+.lead-body{flex:1;min-width:0}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
 .form-grid .field{min-width:0}
 .chat-placeholder{background:linear-gradient(135deg,#f1f5ff,#fff);border:1px solid #e7edf8;border-radius:17px;padding:26px}
 .badge{display:inline-block;background:#edf3ff;color:#315eb8;border-radius:20px;padding:5px 10px;font-size:11px;font-weight:700}
 .mobile-nav{display:none}
 .theme-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px;margin-top:20px}
-.theme-card{border:1px solid #e7ebf2;background:white;border-radius:18px;padding:12px;text-align:left;transition:transform .25s,box-shadow .25s,border .25s;min-width:0}
+.theme-card{border:1px solid #e7ebf2;background:white;border-radius:18px;padding:11px;text-align:left;transition:transform .25s,box-shadow .25s,border .25s;min-width:0}
 .theme-card:hover{transform:translateY(-4px);box-shadow:0 15px 35px #243b6418}
 .theme-card.selected{border:2px solid #4774c5;box-shadow:0 0 0 4px #4774c51a}
-.theme-preview{height:175px;border-radius:12px;overflow:hidden;position:relative;padding:15px;display:flex;flex-direction:column;justify-content:space-between;isolation:isolate}
-.theme-preview:before{content:'';position:absolute;inset:-40%;z-index:-1;background:radial-gradient(circle at 20% 30%,#ffffff66,transparent 30%),radial-gradient(circle at 80% 70%,#ffffff44,transparent 30%);animation:themeGlow 7s ease-in-out infinite alternate}
-.theme-preview:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(120deg,transparent 25%,#ffffff25 48%,transparent 70%);transform:translateX(-100%);animation:themeShine 5s ease-in-out infinite}
-.theme-preview-brand{font:800 13px Manrope;letter-spacing:1px}
-.theme-preview-title{font:800 clamp(18px,2.4vw,25px) Manrope;max-width:90%;line-height:1.08;animation:themeText 1s both}
-.theme-preview-bottom{display:flex;justify-content:space-between;align-items:center;font-size:10px;opacity:.8}
-.theme-preview-line{height:3px;width:42%;border-radius:5px;background:currentColor;opacity:.7}
+.theme-preview{height:190px;border-radius:12px;overflow:hidden;position:relative;padding:15px;display:flex;flex-direction:column;justify-content:space-between;background-size:cover;background-position:center;isolation:isolate;color:white}
+.theme-preview:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(120deg,#101827bb,#10182725 70%,#10182799)}
+.theme-preview:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(120deg,transparent 25%,#ffffff35 48%,transparent 70%);transform:translateX(-100%);animation:shine 5s ease-in-out infinite}
+.theme-preview-brand{font:800 12px Manrope;letter-spacing:1px}
+.theme-preview-title{font:800 clamp(18px,2.4vw,25px) Manrope;line-height:1.08;animation:rise .7s both}
+.theme-preview-bottom{display:flex;justify-content:space-between;align-items:center;font-size:10px}
 .theme-name{font:800 15px Manrope;margin:12px 2px 4px;color:#25344b}
 .theme-description{font-size:12px;color:#8993a5;margin:0 2px 8px;line-height:1.5}
 .theme-select-label{font-size:11px;font-weight:800;color:#315eb8;margin:0 2px 2px}
-.theme-category{display:inline-block;background:#edf3ff;color:#315eb8;padding:6px 10px;border-radius:20px;font-size:11px;font-weight:700;margin-bottom:12px}
-@keyframes themeGlow{from{transform:translate(-3%,-2%) rotate(0)}to{transform:translate(3%,3%) rotate(10deg)}}
-@keyframes themeShine{0%,55%{transform:translateX(-100%)}85%,100%{transform:translateX(100%)}}
-@keyframes themeText{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.archive-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0;padding:12px;background:#f8fafd;border:1px solid #e8edf5;border-radius:12px}
+.archive-toolbar .label{font-size:12px;color:#8993a5;font-weight:600}
+@keyframes shine{0%,55%{transform:translateX(-100%)}85%,100%{transform:translateX(100%)}}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:850px){
-.sidebar{display:none}
-.main{padding:20px 15px 105px}
-.grid{grid-template-columns:1fr 1fr}
+.sidebar{display:none}.main{padding:20px 15px 105px}
 .item-grid{grid-template-columns:1fr}
 .mobile-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e9edf4;padding:7px 5px calc(7px + env(safe-area-inset-bottom));justify-content:space-around;z-index:20;gap:2px;box-shadow:0 -8px 25px #172b4d0c}
-.mobile-nav button{flex:1;min-width:0;border:0;background:transparent;color:#788398;border-radius:12px;padding:7px 2px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10px;font-weight:700;white-space:normal;line-height:1.15}
-.mobile-nav button .nav-icon{font-size:20px;line-height:1.1}
+.mobile-nav button{flex:1;min-width:0;border:0;background:transparent;color:#788398;border-radius:12px;padding:7px 2px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;font-weight:700}
 .mobile-nav button.active{background:#edf3ff;color:#315eb8}
-.theme-grid{grid-template-columns:1fr 1fr;gap:10px}
-.theme-preview{height:145px;padding:11px}
-.theme-name{font-size:13px}
-.theme-description{font-size:11px}
 }
 @media(max-width:520px){
-.grid{grid-template-columns:1fr 1fr;gap:9px}
-.stat{padding:15px}
-.stat-number{font-size:25px}
-.form-grid{grid-template-columns:1fr}
-.auth-card{padding:24px}
-.theme-grid{grid-template-columns:1fr}
-.theme-preview{height:170px}
-.topbar{margin-bottom:16px}
+.form-grid{grid-template-columns:1fr}.auth-card{padding:24px}
+.theme-grid{grid-template-columns:1fr}.theme-preview{height:190px}
+.topbar{margin-bottom:16px}.stat{padding:15px}.stat-number{font-size:25px}
 }
 `;
 
@@ -281,6 +278,7 @@ export default function App() {
   const [services, setServices] = useState<Service[]>([]);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [archivedLeads, setArchivedLeads] = useState<Lead[]>([]);
   const [section, setSection] = useState("home");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -291,6 +289,9 @@ export default function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [selectedTheme, setSelectedTheme] = useState("general-1");
+  const [showArchive, setShowArchive] = useState(false);
+  const [archiveLoaded, setArchiveLoaded] = useState(false);
+  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
 
   const [memberName, setMemberName] = useState("");
   const [memberRole, setMemberRole] = useState("");
@@ -311,7 +312,6 @@ export default function App() {
     const style = document.createElement("style");
     style.textContent = css;
     document.head.appendChild(style);
-
     let active = true;
 
     supabase.auth.getSession().then(({ data }) => {
@@ -338,6 +338,10 @@ export default function App() {
         setServices([]);
         setSchedules([]);
         setLeads([]);
+        setArchivedLeads([]);
+        setShowArchive(false);
+        setArchiveLoaded(false);
+        setSelectedLeadIds([]);
         setLoading(false);
       }
     });
@@ -348,6 +352,29 @@ export default function App() {
       style.remove();
     };
   }, []);
+
+  useEffect(() => {
+    if (!showArchive || archiveLoaded || !user) return;
+    let active = true;
+    supabase
+      .from("leads")
+      .select("*")
+      .eq("user_id", user.id)
+      .not("archived_at", "is", null)
+      .order("archived_at", { ascending: false })
+      .then(({ data, error: archiveError }) => {
+        if (!active) return;
+        if (archiveError) {
+          setError("Ошибка загрузки архива: " + archiveError.message);
+        } else {
+          setArchivedLeads(data || []);
+          setArchiveLoaded(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [showArchive, archiveLoaded, user]);
 
   async function loadAccount(currentUser: User) {
     setLoading(true);
@@ -385,10 +412,7 @@ export default function App() {
       if (restored.owner_name && restored.business_name) {
         const { data: saved, error: saveError } = await supabase
           .from("business_profiles")
-          .upsert(
-            { ...restored, user_id: currentUser.id },
-            { onConflict: "user_id" }
-          )
+          .upsert({ ...restored, user_id: currentUser.id }, { onConflict: "user_id" })
           .select()
           .single();
 
@@ -408,7 +432,11 @@ export default function App() {
     }
 
     setProfile(currentProfile as Profile);
-    setSelectedTheme(currentProfile.design_theme || "general-1");
+    setSelectedTheme(
+      currentProfile.theme_id ||
+        currentProfile.design_theme ||
+        `${getThemeGroup(currentProfile.business_type)}-1`
+    );
 
     const teamResult = await supabase
       .from("team_members")
@@ -416,20 +444,13 @@ export default function App() {
       .eq("business_id", currentProfile.id)
       .order("created_at");
 
-    if (teamResult.error) {
-      setError("Ошибка загрузки команды: " + teamResult.error.message);
-    }
-
+    if (teamResult.error) setError("Ошибка загрузки команды: " + teamResult.error.message);
     const loadedMembers: Member[] = teamResult.data || [];
     setMembers(loadedMembers);
     const memberIds = loadedMembers.map((m) => m.id);
 
     const [serviceResult, scheduleResult, leadResult] = await Promise.all([
-      supabase
-        .from("services")
-        .select("*")
-        .eq("business_id", currentProfile.id)
-        .order("created_at"),
+      supabase.from("services").select("*").eq("business_id", currentProfile.id).order("created_at"),
       memberIds.length
         ? supabase.from("staff_schedule").select("*").in("staff_id", memberIds)
         : Promise.resolve({ data: [] as Schedule[], error: null }),
@@ -437,6 +458,7 @@ export default function App() {
         .from("leads")
         .select("*")
         .eq("user_id", currentUser.id)
+        .is("archived_at", null)
         .order("created_at", { ascending: false }),
     ]);
 
@@ -446,7 +468,7 @@ export default function App() {
     if (scheduleResult.error) setError("Ошибка загрузки расписания: " + scheduleResult.error.message);
     else setSchedules(scheduleResult.data || []);
 
-    if (leadResult.error) setError("Ошибка загрузки обращений: " + leadResult.error.message);
+    if (leadResult.error) setError("Ошибка загрузки заявок: " + leadResult.error.message);
     else setLeads(leadResult.data || []);
 
     setLoading(false);
@@ -482,10 +504,7 @@ export default function App() {
       } else if (data.session?.user) {
         const { error: saveError } = await supabase
           .from("business_profiles")
-          .upsert(
-            { ...formProfile, user_id: data.session.user.id },
-            { onConflict: "user_id" }
-          );
+          .upsert({ ...formProfile, user_id: data.session.user.id }, { onConflict: "user_id" });
 
         if (saveError) setError("Аккаунт создан, ошибка профиля: " + saveError.message);
         else setNotice("Регистрация завершена!");
@@ -494,13 +513,17 @@ export default function App() {
         setIsRegister(false);
       }
     } else {
-      const { error: authError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+      const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
       if (authError) setError(authError.message);
     }
 
+    setBusy(false);
+  }
+
+  async function logout() {
+    setBusy(true);
+    const { error: logoutError } = await supabase.auth.signOut();
+    if (logoutError) setError("Не удалось выйти: " + logoutError.message);
     setBusy(false);
   }
 
@@ -512,18 +535,150 @@ export default function App() {
 
     const { error: updateError } = await supabase
       .from("business_profiles")
-      .update({ design_theme: themeId })
+      .update({ theme_id: themeId, design_theme: themeId })
       .eq("id", profile.id);
 
     if (updateError) {
       setError("Не удалось сохранить тему: " + updateError.message);
     } else {
       setSelectedTheme(themeId);
-      setProfile({ ...profile, design_theme: themeId });
-      setNotice("Дизайн сохранён. Теперь выбранная тема закреплена за бизнесом.");
+      setProfile({ ...profile, theme_id: themeId, design_theme: themeId });
+      setNotice("Оформление сохранено!");
     }
-
     setBusy(false);
+  }
+
+  async function archiveLead(lead: Lead) {
+    if (!window.confirm(`Переместить заявку ${lead.name} в архив?`)) return;
+    const archivedAt = new Date().toISOString();
+    const { error: updateError } = await supabase
+      .from("leads")
+      .update({ archived_at: archivedAt })
+      .eq("id", lead.id)
+      .eq("user_id", user?.id);
+
+    if (updateError) {
+      setError("Не удалось архивировать заявку: " + updateError.message);
+    } else {
+      setLeads((old) => old.filter((item) => item.id !== lead.id));
+      if (archiveLoaded) {
+        setArchivedLeads((old) => [{ ...lead, archived_at: archivedAt }, ...old]);
+      }
+      setNotice("Заявка перемещена в архив.");
+    }
+  }
+
+  async function restoreLead(lead: Lead) {
+    if (!window.confirm(`Восстановить заявку ${lead.name}?`)) return;
+    const { error: updateError } = await supabase
+      .from("leads")
+      .update({ archived_at: null })
+      .eq("id", lead.id)
+      .eq("user_id", user?.id);
+
+    if (updateError) {
+      setError("Не удалось восстановить заявку: " + updateError.message);
+    } else {
+      setArchivedLeads((old) => old.filter((item) => item.id !== lead.id));
+      setLeads((old) => [{ ...lead, archived_at: null }, ...old]);
+      setSelectedLeadIds((old) => old.filter((id) => id !== lead.id));
+      setNotice("Заявка восстановлена.");
+    }
+  }
+
+  async function deleteLeadForever(lead: Lead) {
+    if (
+      !window.confirm(
+        `Удалить заявку ${lead.name} навсегда? Это действие нельзя отменить.`
+      )
+    )
+      return;
+
+    const { error: deleteError } = await supabase
+      .from("leads")
+      .delete()
+      .eq("id", lead.id)
+      .eq("user_id", user?.id);
+
+    if (deleteError) {
+      setError("Не удалось удалить заявку: " + deleteError.message);
+    } else {
+      setLeads((old) => old.filter((item) => item.id !== lead.id));
+      setArchivedLeads((old) => old.filter((item) => item.id !== lead.id));
+      setSelectedLeadIds((old) => old.filter((id) => id !== lead.id));
+      setNotice("Заявка удалена навсегда.");
+    }
+  }
+
+  function toggleLeadSelection(leadId: string) {
+    setSelectedLeadIds((old) =>
+      old.includes(leadId) ? old.filter((id) => id !== leadId) : [...old, leadId]
+    );
+  }
+
+  function toggleSelectAllArchived() {
+    if (!archivedLeads.length) return;
+    const allSelected = archivedLeads.every((lead) => selectedLeadIds.includes(lead.id));
+    if (allSelected) {
+      setSelectedLeadIds((old) => old.filter((id) => !archivedLeads.some((l) => l.id === id)));
+    } else {
+      setSelectedLeadIds((old) => [
+        ...new Set([...old, ...archivedLeads.map((lead) => lead.id)]),
+      ]);
+    }
+  }
+
+  async function deleteSelectedLeads() {
+    if (!selectedLeadIds.length) return;
+    if (
+      !window.confirm(
+        `Удалить выбранные заявки (${selectedLeadIds.length}) навсегда? Это действие нельзя отменить.`
+      )
+    )
+      return;
+
+    const { error: deleteError } = await supabase
+      .from("leads")
+      .delete()
+      .in("id", selectedLeadIds)
+      .eq("user_id", user?.id);
+
+    if (deleteError) {
+      setError("Не удалось удалить заявки: " + deleteError.message);
+    } else {
+      setLeads((old) => old.filter((item) => !selectedLeadIds.includes(item.id)));
+      setArchivedLeads((old) => old.filter((item) => !selectedLeadIds.includes(item.id)));
+      setNotice(`Удалено заявок: ${selectedLeadIds.length}`);
+      setSelectedLeadIds([]);
+    }
+  }
+
+  async function deleteLeadsOlderThan(daysCount: number, label: string) {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - daysCount);
+    const iso = cutoff.toISOString();
+
+    if (!window.confirm(`Удалить все архивные заявки старше ${label}? Это действие нельзя отменить.`))
+      return;
+
+    const { error: deleteError } = await supabase
+      .from("leads")
+      .delete()
+      .eq("user_id", user?.id)
+      .not("archived_at", "is", null)
+      .lt("archived_at", iso);
+
+    if (deleteError) {
+      setError("Не удалось удалить заявки: " + deleteError.message);
+    } else {
+      setArchivedLeads((old) =>
+        old.filter((lead) => !lead.archived_at || lead.archived_at >= iso)
+      );
+      setSelectedLeadIds((old) =>
+        old.filter((id) => !archivedLeads.some((l) => l.id === id && l.archived_at && l.archived_at < iso))
+      );
+      setNotice(`Удалены архивные заявки старше ${label}.`);
+    }
   }
 
   async function addMember(event: FormEvent) {
@@ -548,16 +703,10 @@ export default function App() {
       setError("Не удалось добавить сотрудника: " + insertError.message);
     } else {
       if (memberServiceIds.length) {
-        const rows = memberServiceIds.map((serviceId) => ({
-          staff_id: data.id,
-          service_id: serviceId,
-        }));
+        const rows = memberServiceIds.map((serviceId) => ({ staff_id: data.id, service_id: serviceId }));
         const { error: relationError } = await supabase.from("staff_services").insert(rows);
-        if (relationError) {
-          setError("Сотрудник добавлен, но услуги не назначены: " + relationError.message);
-        }
+        if (relationError) setError("Сотрудник добавлен, но услуги не назначены: " + relationError.message);
       }
-
       setMembers([...members, data]);
       setMemberName("");
       setMemberRole("");
@@ -565,17 +714,12 @@ export default function App() {
       setMemberPhone("");
       setMemberServiceIds([]);
     }
-
     setBusy(false);
   }
 
   async function deleteMember(member: Member) {
     if (!window.confirm(`Удалить сотрудника ${member.name}?`)) return;
-    const { error: deleteError } = await supabase
-      .from("team_members")
-      .delete()
-      .eq("id", member.id);
-
+    const { error: deleteError } = await supabase.from("team_members").delete().eq("id", member.id);
     if (deleteError) setError(deleteError.message);
     else {
       setMembers(members.filter((item) => item.id !== member.id));
@@ -601,26 +745,20 @@ export default function App() {
       .select()
       .single();
 
-    if (insertError) {
-      setError("Не удалось добавить услугу: " + insertError.message);
-    } else {
+    if (insertError) setError("Не удалось добавить услугу: " + insertError.message);
+    else {
       setServices([...services, data]);
       setServiceName("");
       setServiceDescription("");
       setServicePrice("");
       setServiceDuration("60");
     }
-
     setBusy(false);
   }
 
   async function deleteService(service: Service) {
     if (!window.confirm(`Удалить услугу «${service.name}»?`)) return;
-    const { error: deleteError } = await supabase
-      .from("services")
-      .delete()
-      .eq("id", service.id);
-
+    const { error: deleteError } = await supabase.from("services").delete().eq("id", service.id);
     if (deleteError) setError(deleteError.message);
     else setServices(services.filter((item) => item.id !== service.id));
   }
@@ -631,7 +769,6 @@ export default function App() {
       setError("Сначала выбери сотрудника.");
       return;
     }
-
     setBusy(true);
     setError("");
 
@@ -649,30 +786,19 @@ export default function App() {
 
     if (insertError) setError("Не удалось сохранить график: " + insertError.message);
     else setSchedules([...schedules, data]);
-
     setBusy(false);
   }
 
   async function deleteSchedule(item: Schedule) {
-    const { error: deleteError } = await supabase
-      .from("staff_schedule")
-      .delete()
-      .eq("id", item.id);
-
+    const { error: deleteError } = await supabase.from("staff_schedule").delete().eq("id", item.id);
     if (deleteError) setError(deleteError.message);
     else setSchedules(schedules.filter((row) => row.id !== item.id));
   }
 
-  async function logout() {
-    await supabase.auth.signOut();
-  }
-
   async function copyPublicLink() {
     if (!profile?.slug) return;
-    const link = `${window.location.origin}/b/${profile.slug}`;
-
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(`${window.location.origin}/b/${profile.slug}`);
       setNotice("Публичная ссылка скопирована!");
       setError("");
     } catch {
@@ -682,16 +808,19 @@ export default function App() {
 
   const currencySymbol =
     currencies.find((c) => c.code === (profile?.currency || "EUR"))?.symbol || "€";
-
-  const themes = themeGroups[getThemeGroup(profile?.business_type || "")];
-  const currentTheme = themes.find((theme) => theme.id === selectedTheme) || themes[0];
+  const group = getThemeGroup(profile?.business_type || "");
+  const seeds = themeSeeds[group] || [];
+  const themes: Theme[] = seeds.map((seed, index) => ({
+    id: `${group}-${index + 1}`,
+    ...seed,
+  }));
+  const currentTheme = themes.find((theme) => theme.id === selectedTheme) || themes[0] || FALLBACK_THEME;
 
   const nav = [
     { id: "home", label: "Обзор", icon: "⌂" },
     { id: "team", label: "Команда", icon: "♙" },
     { id: "services", label: "Услуги", icon: "◇" },
     { id: "schedule", label: "График", icon: "▦" },
-    { id: "leads", label: "Заявки", icon: "▤" },
     { id: "design", label: "Дизайн", icon: "✧" },
     { id: "assistant", label: "AI", icon: "✳" },
   ];
@@ -708,7 +837,9 @@ export default function App() {
     return (
       <div className="auth-page">
         <form className="auth-card" onSubmit={handleAuth}>
-          <div className="brand">BizPilot<span> AI</span></div>
+          <div className="brand">
+            BizPilot<span> AI</span>
+          </div>
           <h1>{isRegister ? "Создайте аккаунт" : "Вход в аккаунт"}</h1>
           <p className="muted">
             {isRegister
@@ -720,22 +851,28 @@ export default function App() {
             <>
               <div className="field">
                 <label>Имя владельца *</label>
-                <input required value={formProfile.owner_name}
+                <input
+                  required
+                  value={formProfile.owner_name}
                   onChange={(e) => setFormProfile({ ...formProfile, owner_name: e.target.value })}
-                  placeholder="Имя и фамилия" />
+                  placeholder="Имя и фамилия"
+                />
               </div>
-
               <div className="field">
                 <label>Название бизнеса *</label>
-                <input required value={formProfile.business_name}
+                <input
+                  required
+                  value={formProfile.business_name}
                   onChange={(e) => setFormProfile({ ...formProfile, business_name: e.target.value })}
-                  placeholder="Название компании" />
+                  placeholder="Название компании"
+                />
               </div>
-
               <div className="field">
                 <label>Сфера деятельности</label>
-                <select value={formProfile.business_type}
-                  onChange={(e) => setFormProfile({ ...formProfile, business_type: e.target.value })}>
+                <select
+                  value={formProfile.business_type}
+                  onChange={(e) => setFormProfile({ ...formProfile, business_type: e.target.value })}
+                >
                   <option value="">Выберите сферу</option>
                   <option>Барбершоп</option>
                   <option>Салон красоты</option>
@@ -749,80 +886,98 @@ export default function App() {
                   <option>Другое</option>
                 </select>
               </div>
-
               <div className="form-grid">
                 <div className="field">
                   <label>Страна *</label>
-                  <input required value={formProfile.country}
+                  <input
+                    required
+                    value={formProfile.country}
                     onChange={(e) => setFormProfile({ ...formProfile, country: e.target.value })}
-                    placeholder="Страна" />
+                    placeholder="Страна"
+                  />
                 </div>
                 <div className="field">
                   <label>Город *</label>
-                  <input required value={formProfile.city}
+                  <input
+                    required
+                    value={formProfile.city}
                     onChange={(e) => setFormProfile({ ...formProfile, city: e.target.value })}
-                    placeholder="Город" />
+                    placeholder="Город"
+                  />
                 </div>
               </div>
-
               <div className="form-grid">
                 <div className="field">
                   <label>Район</label>
-                  <input value={formProfile.district}
+                  <input
+                    value={formProfile.district}
                     onChange={(e) => setFormProfile({ ...formProfile, district: e.target.value })}
-                    placeholder="Район, необязательно" />
+                    placeholder="Район, необязательно"
+                  />
                 </div>
                 <div className="field">
                   <label>Валюта</label>
-                  <select value={formProfile.currency}
-                    onChange={(e) => setFormProfile({ ...formProfile, currency: e.target.value })}>
+                  <select
+                    value={formProfile.currency}
+                    onChange={(e) => setFormProfile({ ...formProfile, currency: e.target.value })}
+                  >
                     {currencies.map((c) => (
-                      <option key={c.code} value={c.code}>{c.code} ({c.symbol})</option>
+                      <option key={c.code} value={c.code}>
+                        {c.code} ({c.symbol})
+                      </option>
                     ))}
                   </select>
                 </div>
               </div>
-
               <div className="field">
                 <label>Телефон *</label>
-                <input required value={formProfile.phone}
+                <input
+                  required
+                  value={formProfile.phone}
                   onChange={(e) => setFormProfile({ ...formProfile, phone: e.target.value })}
-                  placeholder="+..." />
+                  placeholder="+..."
+                />
               </div>
             </>
           )}
 
           <div className="field">
             <label>Email</label>
-            <input required type="email" value={email}
+            <input
+              required
+              type="email"
+              value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com" />
+              placeholder="name@example.com"
+            />
           </div>
-
           <div className="field">
             <label>Пароль</label>
-            <input required type="password" minLength={6} value={password}
+            <input
+              required
+              type="password"
+              minLength={6}
+              value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Не менее 6 символов" />
+              placeholder="Не менее 6 символов"
+            />
           </div>
-
           {error && <div className="error">{error}</div>}
           {notice && <div className="success">{notice}</div>}
-
           <button className="primary full" disabled={busy}>
             {busy ? "Подождите…" : isRegister ? "Создать аккаунт" : "Войти"}
           </button>
-
           <div style={{ textAlign: "center", marginTop: 15 }}>
-            <span className="muted">
-              {isRegister ? "Уже есть аккаунт?" : "Нет аккаунта?"}
-            </span>{" "}
-            <button type="button" className="link"
+            <span className="muted">{isRegister ? "Уже есть аккаунт?" : "Нет аккаунта?"}</span>{" "}
+            <button
+              type="button"
+              className="link"
               onClick={() => {
                 setIsRegister(!isRegister);
                 setError("");
                 setNotice("");
-              }}>
+              }}
+            >
               {isRegister ? "Войти" : "Регистрация"}
             </button>
           </div>
@@ -835,31 +990,48 @@ export default function App() {
     return (
       <div className="auth-page">
         <div className="auth-card">
-          <div className="brand">BizPilot<span> AI</span></div>
+          <div className="brand">
+            BizPilot<span> AI</span>
+          </div>
           <h2>Профиль бизнеса не найден</h2>
           <p className="muted">Выйдите из аккаунта и войдите снова.</p>
           {error && <div className="error">{error}</div>}
-          <button className="primary" onClick={logout}>Выйти</button>
+          <button className="primary" onClick={logout}>
+            Выйти из аккаунта
+          </button>
         </div>
       </div>
     );
   }
 
+  const allArchivedSelected =
+    archivedLeads.length > 0 && archivedLeads.every((lead) => selectedLeadIds.includes(lead.id));
+
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="brand">BizPilot<span> AI</span></div>
+        <div className="brand">
+          BizPilot<span> AI</span>
+        </div>
         <div className="nav-label">Рабочее пространство</div>
         {nav.map((item) => (
-          <button key={item.id}
+          <button
+            key={item.id}
             className={`nav-btn ${section === item.id ? "active" : ""}`}
-            onClick={() => { setSection(item.id); setError(""); setNotice(""); }}>
+            onClick={() => {
+              setSection(item.id);
+              setError("");
+              setNotice("");
+            }}
+          >
             {item.icon}　{item.label}
           </button>
         ))}
         <div className="sidebar-bottom">
           <div className="nav-label">Аккаунт</div>
-          <button className="nav-btn" onClick={logout}>↪　Выйти</button>
+          <button className="nav-btn" onClick={logout}>
+            ↪　Выйти из аккаунта
+          </button>
         </div>
       </aside>
 
@@ -869,7 +1041,9 @@ export default function App() {
             <small>Панель управления</small>
             <div style={{ fontWeight: 800, marginTop: 4 }}>{profile.business_name}</div>
           </div>
-          <div className="avatar">{profile.business_name.charAt(0).toUpperCase()}</div>
+          <button className="secondary" onClick={logout} disabled={busy}>
+            ↪ Выйти
+          </button>
         </div>
 
         {error && <div className="error">{error}</div>}
@@ -883,7 +1057,6 @@ export default function App() {
                 Основные показатели и инструменты управления.
               </p>
             </div>
-
             <div className="grid">
               <div className="stat">
                 <div className="stat-label">Сотрудники</div>
@@ -894,8 +1067,12 @@ export default function App() {
                 <div className="stat-number">{services.length}</div>
               </div>
               <div className="stat">
-                <div className="stat-label">Заявки</div>
+                <div className="stat-label">Новые заявки</div>
                 <div className="stat-number">{leads.length}</div>
+              </div>
+              <div className="stat">
+                <div className="stat-label">В архиве</div>
+                <div className="stat-number">{archivedLeads.length}</div>
               </div>
             </div>
 
@@ -904,26 +1081,28 @@ export default function App() {
               <p className="muted">
                 Страница для клиентов с информацией о компании, услугах и команде.
               </p>
-
               {profile.slug ? (
                 <>
-                  <div style={{
-                    padding: 14,
-                    background: "#f1f5ff",
-                    borderRadius: 12,
-                    wordBreak: "break-all",
-                    color: "#315eb8",
-                    fontWeight: 700,
-                    marginTop: 15
-                  }}>
+                  <div
+                    style={{
+                      padding: 14,
+                      background: "#f1f5ff",
+                      borderRadius: 12,
+                      wordBreak: "break-all",
+                      color: "#315eb8",
+                      fontWeight: 700,
+                      marginTop: 15,
+                    }}
+                  >
                     {window.location.origin}/b/{profile.slug}
                   </div>
                   <div className="actions">
-                    <a className="primary"
+                    <a
+                      className="primary"
                       href={`/b/${profile.slug}`}
                       target="_blank"
                       rel="noreferrer"
-                      style={{ textDecoration: "none", display: "inline-block" }}>
+                    >
                       Открыть страницу
                     </a>
                     <button className="secondary" onClick={copyPublicLink}>
@@ -937,104 +1116,207 @@ export default function App() {
             </section>
 
             <section className="panel">
-              <h2>Последние заявки</h2>
+              <h2>Заявки клиентов · {leads.length}</h2>
+              <p className="muted" style={{ fontSize: 13, marginTop: -6 }}>
+                Активные заявки. Архивные заявки можно удалить вручную — по одной, выбранные или
+                старше указанного срока.
+              </p>
               {leads.length === 0 ? (
                 <div className="empty">Новых заявок пока нет.</div>
               ) : (
-                leads.slice(0, 5).map((lead) => (
+                leads.map((lead) => (
                   <div className="lead" key={lead.id}>
-                    <strong>{lead.name}</strong>
-                    <small>
-                      {lead.phone || "Телефон не указан"} · {lead.status || "Без статуса"}
-                    </small>
-                    {lead.message && <p>{lead.message}</p>}
+                    <div className="lead-row">
+                      <div className="lead-body">
+                        <strong>{lead.name}</strong>
+                        <small>
+                          {lead.phone || "Телефон не указан"} · {lead.status || "Без статуса"} ·{" "}
+                          {new Date(lead.created_at).toLocaleString("ru-RU")}
+                        </small>
+                        {lead.message && <p>{lead.message}</p>}
+                        <div className="actions">
+                          <button className="secondary" onClick={() => archiveLead(lead)}>
+                            В архив
+                          </button>
+                          <button className="danger" onClick={() => deleteLeadForever(lead)}>
+                            Удалить навсегда
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 ))
+              )}
+
+              <div style={{ marginTop: 15 }}>
+                <button className="secondary" onClick={() => setShowArchive(!showArchive)}>
+                  {showArchive ? "Скрыть архив" : `Открыть архив (${archivedLeads.length})`}
+                </button>
+              </div>
+
+              {showArchive && (
+                <div style={{ marginTop: 15 }}>
+                  <h3>Архив заявок</h3>
+                  <p className="muted" style={{ fontSize: 12 }}>
+                    Заявки хранятся, пока вы их не удалите вручную. Можно удалить одну, несколько
+                    выбранных или все старше указанного срока.
+                  </p>
+
+                  {!archiveLoaded ? (
+                    <div className="empty">Загружаем архив…</div>
+                  ) : archivedLeads.length === 0 ? (
+                    <div className="empty">Архив пуст.</div>
+                  ) : (
+                    <>
+                      <div className="archive-toolbar">
+                        <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+                          <input
+                            type="checkbox"
+                            checked={allArchivedSelected}
+                            onChange={toggleSelectAllArchived}
+                          />
+                          <span>Выбрать все</span>
+                        </label>
+                        <span className="label">
+                          Выбрано: {selectedLeadIds.filter((id) => archivedLeads.some((l) => l.id === id)).length}
+                        </span>
+                        <button
+                          className="danger"
+                          onClick={deleteSelectedLeads}
+                          disabled={
+                            selectedLeadIds.filter((id) => archivedLeads.some((l) => l.id === id))
+                              .length === 0
+                          }
+                        >
+                          Удалить выбранные
+                        </button>
+                        <span className="label">Быстрое удаление:</span>
+                        <button className="danger" onClick={() => deleteLeadsOlderThan(1, "вчерашнего дня")}>
+                          Старше 1 дня
+                        </button>
+                        <button className="danger" onClick={() => deleteLeadsOlderThan(30, "месяца")}>
+                          Старше месяца
+                        </button>
+                        <button className="danger" onClick={() => deleteLeadsOlderThan(90, "90 дней")}>
+                          Старше 90 дней
+                        </button>
+                      </div>
+
+                      {archivedLeads.map((lead) => (
+                        <div className="lead" key={lead.id}>
+                          <div className="lead-row">
+                            <input
+                              type="checkbox"
+                              checked={selectedLeadIds.includes(lead.id)}
+                              onChange={() => toggleLeadSelection(lead.id)}
+                            />
+                            <div className="lead-body">
+                              <strong>{lead.name}</strong>
+                              <small>
+                                {lead.phone || "Телефон не указан"} · В архиве с{" "}
+                                {lead.archived_at
+                                  ? new Date(lead.archived_at).toLocaleString("ru-RU")
+                                  : "—"}
+                              </small>
+                              {lead.message && <p>{lead.message}</p>}
+                              <div className="actions">
+                                <button className="secondary" onClick={() => restoreLead(lead)}>
+                                  Восстановить
+                                </button>
+                                <button className="danger" onClick={() => deleteLeadForever(lead)}>
+                                  Удалить навсегда
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </div>
               )}
             </section>
           </>
         )}
 
         {section === "design" && (
-          <>
-            <section className="panel">
-              <h2>Дизайн публичного сайта</h2>
-              <p className="muted">
-                Выберите оформление для страницы вашей компании. Доступны пять вариантов, подобранных для вашей сферы деятельности.
-              </p>
-              <div className="theme-category">
-                {profile.business_type || "Общий бизнес"} · 5 дизайнов
-              </div>
-
-              <div className="theme-grid">
-                {themes.map((theme) => (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    className={`theme-card ${selectedTheme === theme.id ? "selected" : ""}`}
-                    onClick={() => setSelectedTheme(theme.id)}
+          <section className="panel">
+            <h2>Оформление бизнеса</h2>
+            <p className="muted">
+              Пять визуальных вариантов, подобранных именно для вашей отрасли. Выберите
+              понравившуюся фотографию и стиль.
+            </p>
+            <div style={{ fontSize: 12, color: "#8993a5", marginTop: 10 }}>
+              {profile.business_type || "Общий бизнес"} · {themes.length} вариантов
+            </div>
+            <div className="theme-grid">
+              {themes.map((theme) => (
+                <button
+                  key={theme.id}
+                  type="button"
+                  className={`theme-card ${selectedTheme === theme.id ? "selected" : ""}`}
+                  onClick={() => setSelectedTheme(theme.id)}
+                >
+                  <div
+                    className="theme-preview"
+                    style={{ backgroundImage: `url("${theme.image}")` }}
                   >
-                    <div
-                      className="theme-preview"
-                      style={{
-                        background: `linear-gradient(135deg, ${theme.colors[0]}, ${theme.colors[2]})`,
-                        color: theme.colors[2] === "#f0f2f4" || theme.colors[2].startsWith("#e") || theme.colors[2].startsWith("#f") ? "#202b39" : "#ffffff"
-                      }}
-                    >
-                      <div className="theme-preview-brand">{profile.business_name.toUpperCase()}</div>
-                      <div className="theme-preview-title">
-                        {theme.name === "Gentleman" || theme.name === "Old Money" ? "YOUR STYLE" :
-                         theme.name === "White Luxury" || theme.name === "Diamond Smile" ? "YOUR SMILE" :
-                         theme.name === "Beige Luxury" || theme.name === "Rose Atelier" ? "YOUR BEAUTY" :
-                         theme.name === "Zen Luxury" || theme.name === "Nature Wellness" ? "YOUR RELAX" :
-                         theme.name === "Performance" || theme.name === "Racing" ? "YOUR CAR" :
-                         profile.business_name}
-                      </div>
-                      <div className="theme-preview-bottom">
-                        <span>DISCOVER · BOOK · ENJOY</span>
-                        <span className="theme-preview-line" style={{ background: theme.colors[1] }} />
-                      </div>
+                    <div className="theme-preview-brand">
+                      {profile.business_name.toUpperCase()}
                     </div>
-                    <div className="theme-name">{theme.name}</div>
-                    <p className="theme-description">{theme.description}</p>
-                    <div className="theme-select-label">
-                      {selectedTheme === theme.id ? "✓ ВЫБРАНА" : "ВЫБРАТЬ ЭТУ ТЕМУ"}
+                    <div className="theme-preview-title">{theme.name}</div>
+                    <div className="theme-preview-bottom">
+                      <span>DISCOVER · BOOK · ENJOY</span>
+                      <span>✦</span>
                     </div>
-                  </button>
-                ))}
-              </div>
-
-              <div style={{
+                  </div>
+                  <div className="theme-name">{theme.name}</div>
+                  <p className="theme-description">{theme.description}</p>
+                  <div style={{ display: "flex", gap: 6, margin: "8px 2px" }}>
+                    {theme.colors.map((color, i) => (
+                      <span
+                        key={i}
+                        style={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: 50,
+                          background: color,
+                          border: "1px solid #00000018",
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <div className="theme-select-label">
+                    {selectedTheme === theme.id ? "✓ ВЫБРАНА" : "ВЫБРАТЬ ЭТУ ТЕМУ"}
+                  </div>
+                </button>
+              ))}
+            </div>
+            <div
+              style={{
                 marginTop: 22,
                 padding: 17,
                 borderRadius: 14,
                 background: "#f5f7fb",
-                border: "1px solid #e8edf5"
-              }}>
-                <div style={{ fontWeight: 800, marginBottom: 7 }}>Выбранный дизайн: {currentTheme.name}</div>
-                <div className="muted" style={{ fontSize: 13 }}>{currentTheme.description}</div>
-                <div style={{ display: "flex", gap: 8, marginTop: 13 }}>
-                  {currentTheme.colors.map((color, index) => (
-                    <div key={index} style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 50,
-                      background: color,
-                      border: "1px solid #00000012"
-                    }} />
-                  ))}
-                </div>
-                <button
-                  className="primary"
-                  style={{ marginTop: 17, width: "100%" }}
-                  disabled={busy}
-                  onClick={() => saveTheme(selectedTheme)}
-                >
-                  {busy ? "Сохраняем…" : "Сохранить выбранный дизайн"}
-                </button>
+                border: "1px solid #e8edf5",
+              }}
+            >
+              <div style={{ fontWeight: 800, marginBottom: 7 }}>
+                Выбранный дизайн: {currentTheme.name}
               </div>
-            </section>
-          </>
+              <div className="muted" style={{ fontSize: 13 }}>
+                {currentTheme.description}
+              </div>
+              <button
+                className="primary"
+                style={{ marginTop: 17, width: "100%" }}
+                disabled={busy}
+                onClick={() => saveTheme(selectedTheme)}
+              >
+                {busy ? "Сохраняем…" : "Сохранить оформление"}
+              </button>
+            </div>
+          </section>
         )}
 
         {section === "team" && (
@@ -1046,57 +1328,69 @@ export default function App() {
                 <div className="form-grid">
                   <div className="field">
                     <label>Имя сотрудника *</label>
-                    <input required value={memberName}
+                    <input
+                      required
+                      value={memberName}
                       onChange={(e) => setMemberName(e.target.value)}
-                      placeholder="Имя и фамилия" />
+                      placeholder="Имя и фамилия"
+                    />
                   </div>
                   <div className="field">
                     <label>Должность</label>
-                    <input value={memberRole}
+                    <input
+                      value={memberRole}
                       onChange={(e) => setMemberRole(e.target.value)}
-                      placeholder="Врач, мастер, тренер…" />
+                      placeholder="Врач, мастер, тренер…"
+                    />
                   </div>
                   <div className="field">
                     <label>Специализация</label>
-                    <input value={memberSpecialization}
+                    <input
+                      value={memberSpecialization}
                       onChange={(e) => setMemberSpecialization(e.target.value)}
-                      placeholder="Направление работы" />
+                      placeholder="Направление работы"
+                    />
                   </div>
                   <div className="field">
                     <label>Телефон</label>
-                    <input value={memberPhone}
+                    <input
+                      value={memberPhone}
                       onChange={(e) => setMemberPhone(e.target.value)}
-                      placeholder="Контактный номер" />
+                      placeholder="Контактный номер"
+                    />
                   </div>
                 </div>
-
                 {services.length > 0 && (
                   <>
                     <div style={{ fontSize: 13, fontWeight: 700, margin: "15px 0 8px" }}>
                       Услуги сотрудника
                     </div>
                     {services.map((service) => (
-                      <label key={service.id}
-                        style={{ display: "flex", gap: 9, padding: "7px 0", fontSize: 13 }}>
-                        <input type="checkbox"
+                      <label
+                        key={service.id}
+                        style={{ display: "flex", gap: 9, padding: "7px 0", fontSize: 13 }}
+                      >
+                        <input
+                          type="checkbox"
                           checked={memberServiceIds.includes(service.id)}
-                          onChange={(e) => setMemberServiceIds((old) =>
-                            e.target.checked
-                              ? [...old, service.id]
-                              : old.filter((id) => id !== service.id)
-                          )} />
+                          onChange={(e) =>
+                            setMemberServiceIds((old) =>
+                              e.target.checked
+                                ? [...old, service.id]
+                                : old.filter((id) => id !== service.id)
+                            )
+                          }
+                        />
                         {service.name}
                       </label>
                     ))}
                   </>
                 )}
-
                 <button className="primary" disabled={busy}>
                   {busy ? "Сохраняем…" : "Добавить сотрудника"}
                 </button>
               </form>
             </section>
-
             <section className="panel">
               <h2>Команда · {members.length}</h2>
               {members.length === 0 ? (
@@ -1110,7 +1404,9 @@ export default function App() {
                       <p>{member.specialization || "Специализация не указана"}</p>
                       <p>{member.phone || "Телефон не указан"}</p>
                       <div className="actions">
-                        <button className="danger" onClick={() => deleteMember(member)}>Удалить</button>
+                        <button className="danger" onClick={() => deleteMember(member)}>
+                          Удалить
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -1128,26 +1424,39 @@ export default function App() {
                 <div className="form-grid">
                   <div className="field">
                     <label>Название услуги *</label>
-                    <input required value={serviceName}
+                    <input
+                      required
+                      value={serviceName}
                       onChange={(e) => setServiceName(e.target.value)}
-                      placeholder="Например, консультация" />
+                      placeholder="Например, консультация"
+                    />
                   </div>
                   <div className="field">
                     <label>Стоимость</label>
-                    <input type="number" min="0" value={servicePrice}
+                    <input
+                      type="number"
+                      min="0"
+                      value={servicePrice}
                       onChange={(e) => setServicePrice(e.target.value)}
-                      placeholder="Цена" />
+                      placeholder="Цена"
+                    />
                   </div>
                   <div className="field">
                     <label>Длительность в минутах</label>
-                    <input type="number" min="1" value={serviceDuration}
-                      onChange={(e) => setServiceDuration(e.target.value)} />
+                    <input
+                      type="number"
+                      min="1"
+                      value={serviceDuration}
+                      onChange={(e) => setServiceDuration(e.target.value)}
+                    />
                   </div>
                   <div className="field">
                     <label>Описание</label>
-                    <input value={serviceDescription}
+                    <input
+                      value={serviceDescription}
                       onChange={(e) => setServiceDescription(e.target.value)}
-                      placeholder="Краткое описание" />
+                      placeholder="Краткое описание"
+                    />
                   </div>
                 </div>
                 <button className="primary" disabled={busy}>
@@ -1155,7 +1464,6 @@ export default function App() {
                 </button>
               </form>
             </section>
-
             <section className="panel">
               <h2>Услуги бизнеса · {services.length}</h2>
               {services.length === 0 ? (
@@ -1173,7 +1481,9 @@ export default function App() {
                           : `${service.price} ${currencySymbol}`}
                       </strong>
                       <div className="actions">
-                        <button className="danger" onClick={() => deleteService(service)}>Удалить</button>
+                        <button className="danger" onClick={() => deleteService(service)}>
+                          Удалить
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -1194,53 +1504,65 @@ export default function App() {
                 <form onSubmit={addSchedule}>
                   <div className="field">
                     <label>Сотрудник</label>
-                    <select required value={scheduleStaff}
-                      onChange={(e) => setScheduleStaff(e.target.value)}>
+                    <select
+                      required
+                      value={scheduleStaff}
+                      onChange={(e) => setScheduleStaff(e.target.value)}
+                    >
                       <option value="">Выберите сотрудника</option>
                       {members.map((member) => (
-                        <option key={member.id} value={member.id}>{member.name}</option>
+                        <option key={member.id} value={member.id}>
+                          {member.name}
+                        </option>
                       ))}
                     </select>
                   </div>
-
                   <div className="field">
                     <label>День недели</label>
-                    <select value={scheduleDay}
-                      onChange={(e) => setScheduleDay(e.target.value)}>
+                    <select value={scheduleDay} onChange={(e) => setScheduleDay(e.target.value)}>
                       {days.map((day, index) => (
-                        <option key={index} value={index}>{day}</option>
+                        <option key={index} value={index}>
+                          {day}
+                        </option>
                       ))}
                     </select>
                   </div>
-
                   <label style={{ display: "flex", gap: 9, margin: "14px 0", fontSize: 14 }}>
-                    <input type="checkbox" checked={scheduleDayOff}
-                      onChange={(e) => setScheduleDayOff(e.target.checked)} />
+                    <input
+                      type="checkbox"
+                      checked={scheduleDayOff}
+                      onChange={(e) => setScheduleDayOff(e.target.checked)}
+                    />
                     Выходной день
                   </label>
-
                   {!scheduleDayOff && (
                     <div className="form-grid">
                       <div className="field">
                         <label>Начало работы</label>
-                        <input type="time" value={scheduleStart}
-                          onChange={(e) => setScheduleStart(e.target.value)} required />
+                        <input
+                          type="time"
+                          value={scheduleStart}
+                          onChange={(e) => setScheduleStart(e.target.value)}
+                          required
+                        />
                       </div>
                       <div className="field">
                         <label>Конец работы</label>
-                        <input type="time" value={scheduleEnd}
-                          onChange={(e) => setScheduleEnd(e.target.value)} required />
+                        <input
+                          type="time"
+                          value={scheduleEnd}
+                          onChange={(e) => setScheduleEnd(e.target.value)}
+                          required
+                        />
                       </div>
                     </div>
                   )}
-
                   <button className="primary" disabled={busy}>
                     {busy ? "Сохраняем…" : "Сохранить график"}
                   </button>
                 </form>
               )}
             </section>
-
             <section className="panel">
               <h2>Расписание сотрудников</h2>
               {schedules.length === 0 ? (
@@ -1251,20 +1573,29 @@ export default function App() {
                     .filter((item) => item.staff_id === member.id)
                     .sort((a, b) => a.day_of_week - b.day_of_week);
                   if (!rows.length) return null;
-
                   return (
                     <div key={member.id} className="lead">
                       <strong>{member.name}</strong>
                       {rows.map((item) => (
-                        <div key={item.id}
-                          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "7px 0" }}>
+                        <div
+                          key={item.id}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 8,
+                            padding: "7px 0",
+                          }}
+                        >
                           <span style={{ fontSize: 13 }}>
                             {days[item.day_of_week]} ·{" "}
                             {item.is_day_off
                               ? "Выходной"
                               : `${item.start_time.slice(0, 5)}–${item.end_time.slice(0, 5)}`}
                           </span>
-                          <button className="danger" onClick={() => deleteSchedule(item)}>Удалить</button>
+                          <button className="danger" onClick={() => deleteSchedule(item)}>
+                            Удалить
+                          </button>
                         </div>
                       ))}
                     </div>
@@ -1275,25 +1606,6 @@ export default function App() {
           </>
         )}
 
-        {section === "leads" && (
-          <section className="panel">
-            <h2>Заявки клиентов</h2>
-            <p className="muted">Здесь отображаются заявки, поступившие в вашу компанию.</p>
-            {leads.length === 0 ? (
-              <div className="empty">Заявок пока нет.</div>
-            ) : (
-              leads.map((lead) => (
-                <div className="lead" key={lead.id}>
-                  <strong>{lead.name}</strong>
-                  <small>{lead.phone || "Телефон не указан"} · {lead.status || "Без статуса"}</small>
-                  {lead.message && <p>{lead.message}</p>}
-                  <small>{new Date(lead.created_at).toLocaleString("ru-RU")}</small>
-                </div>
-              ))
-            )}
-          </section>
-        )}
-
         {section === "assistant" && (
           <section className="panel">
             <h2>AI-администратор</h2>
@@ -1301,7 +1613,8 @@ export default function App() {
               <div style={{ fontSize: 34, color: "#527bc1" }}>✧</div>
               <h2 style={{ marginTop: 12 }}>Цифровой администратор</h2>
               <p className="muted">
-                Здесь будут настраиваться ответы AI-администратора, консультации клиентов и приём заявок.
+                Здесь будут настраиваться ответы AI-администратора, консультации клиентов и
+                приём заявок.
               </p>
               <p className="muted">
                 Подключение настоящего AI и автоматическую запись необходимо реализовать отдельно.
@@ -1316,12 +1629,20 @@ export default function App() {
           <button
             key={item.id}
             className={section === item.id ? "active" : ""}
-            onClick={() => { setSection(item.id); setError(""); setNotice(""); }}
+            onClick={() => {
+              setSection(item.id);
+              setError("");
+              setNotice("");
+            }}
           >
-            <span className="nav-icon">{item.icon}</span>
+            <span style={{ fontSize: 20, lineHeight: 1.1 }}>{item.icon}</span>
             <span>{item.label}</span>
           </button>
         ))}
+        <button onClick={logout}>
+          <span style={{ fontSize: 20 }}>↪</span>
+          <span>Выход</span>
+        </button>
       </nav>
     </div>
   );
