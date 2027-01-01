@@ -1,12 +1,43 @@
+
 import { useEffect, useState } from "react";
-import type { FormEvent, CSSProperties } from "react";
+import type { FormEvent } from "react";
 import { supabase } from "./supabase";
 
-type Client = {
+type Profile = {
+  id: string;
+  owner_name: string;
+  business_name: string;
+  business_type: string;
+  country: string;
+  city: string;
+  district: string;
+  phone: string;
+};
+
+type Member = {
   id: string;
   name: string;
+  role: string | null;
+  specialization: string | null;
   phone: string | null;
-  email: string | null;
+  is_active: boolean;
+};
+
+type Service = {
+  id: string;
+  name: string;
+  description: string | null;
+  duration_minutes: number;
+  price: number | null;
+};
+
+type Schedule = {
+  id: string;
+  staff_id: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  is_day_off: boolean;
 };
 
 type Lead = {
@@ -15,865 +46,829 @@ type Lead = {
   phone: string | null;
   message: string | null;
   status: string | null;
+  created_at: string;
 };
 
-type Section = "home" | "clients" | "leads" | "assistant";
+const emptyProfile = {
+  owner_name: "",
+  business_name: "",
+  business_type: "",
+  country: "",
+  city: "",
+  district: "",
+  phone: "",
+};
+
+const days = [
+  "Воскресенье",
+  "Понедельник",
+  "Вторник",
+  "Среда",
+  "Четверг",
+  "Пятница",
+  "Суббота",
+];
+
+const css = `
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fb;color:#19243a;font-family:'DM Sans',sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.auth-page{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,#f7f9ff,#eaf1ff)}
+.auth-card{width:100%;max-width:510px;background:white;padding:35px;border-radius:25px;box-shadow:0 20px 70px #253c6415}
+.brand{font-family:Manrope,sans-serif;font-size:25px;font-weight:800;letter-spacing:-1px;color:#1c3769}
+.brand span{color:#6488d9}
+h1,h2,h3{font-family:Manrope,sans-serif;letter-spacing:-.6px}
+.muted{color:#8993a5}
+.field{display:flex;flex-direction:column;gap:7px;margin:13px 0}
+.field label{font-size:13px;font-weight:600;color:#596579}
+.field input,.field select,.field textarea{width:100%;border:1px solid #e3e8f0;background:#fbfcfe;border-radius:11px;padding:12px 13px;outline:none;color:#19243a}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:#7797e5}
+.primary{border:0;background:#315eb8;color:white;border-radius:11px;padding:12px 18px;font-weight:700}
+.primary:hover{background:#244c9d}
+.secondary{border:1px solid #dfe6f2;background:#fff;color:#315eb8;border-radius:11px;padding:11px 15px;font-weight:600}
+.danger{border:1px solid #f1d8dc;background:#fff7f8;color:#bd4352;border-radius:10px;padding:8px 11px}
+.full{width:100%;margin-top:12px}
+.link{border:0;background:none;color:#315eb8;font-weight:700;padding:10px}
+.error{color:#c43d50;background:#fff0f1;padding:12px;border-radius:10px;font-size:13px;margin:12px 0}
+.success{color:#24794c;background:#eaf8f0;padding:12px;border-radius:10px;font-size:13px;margin:12px 0}
+.app{min-height:100vh;display:flex}
+.sidebar{width:245px;background:#fff;border-right:1px solid #edf0f5;padding:27px 17px;display:flex;flex-direction:column;flex-shrink:0}
+.sidebar .brand{padding:0 12px 32px}
+.nav-label{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:#a1aabc;padding:0 12px;margin:12px 0}
+.nav-btn{width:100%;border:0;background:transparent;color:#657187;text-align:left;padding:13px;border-radius:11px;margin:3px 0;font-weight:600}
+.nav-btn.active{background:#edf3ff;color:#315eb8}
+.sidebar-bottom{margin-top:auto}
+.main{flex:1;min-width:0;padding:29px 36px;max-width:1500px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:26px}
+.topbar small{color:#929bad}
+.avatar{width:42px;height:42px;border-radius:50%;background:#e8efff;color:#315eb8;display:grid;place-items:center;font-weight:800}
+.welcome{border-radius:23px;padding:32px;color:white;background:linear-gradient(115deg,#203e78,#527bc1);position:relative;overflow:hidden;margin-bottom:22px}
+.welcome h1{font-size:29px;margin:10px 0}
+.welcome p{color:#e0e9fb;margin:6px 0}
+.welcome .date{font-size:13px;color:#d0def5}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:18px 0}
+.stat,.panel,.item-card{background:#fff;border:1px solid #edf0f5;border-radius:17px;padding:20px}
+.stat-label{color:#8993a5;font-size:13px}
+.stat-number{font:800 29px Manrope;margin-top:10px}
+.panel{margin-top:17px}
+.panel h2{font-size:19px;margin:0 0 15px}
+.empty{padding:32px 12px;text-align:center;color:#8b95a7}
+.item-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.item-card h3{margin:0 0 7px;font-size:16px}
+.item-card p{color:#7d899d;font-size:13px;margin:6px 0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.lead{padding:15px 0;border-bottom:1px solid #edf0f5}
+.lead:last-child{border:0}
+.lead strong{display:block;margin-bottom:5px}
+.lead small{color:#8b95a7}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.form-grid .field{min-width:0}
+.chat-placeholder{background:linear-gradient(135deg,#f1f5ff,#fff);border:1px solid #e7edf8;border-radius:17px;padding:26px}
+.badge{display:inline-block;background:#edf3ff;color:#315eb8;border-radius:20px;padding:5px 10px;font-size:11px;font-weight:700}
+.mobile-nav{display:none}
+@media(max-width:850px){
+ .sidebar{display:none}.main{padding:20px 15px 90px}
+ .grid{grid-template-columns:1fr 1fr}.item-grid{grid-template-columns:1fr}
+ .welcome{padding:24px}.welcome h1{font-size:24px}
+ .auth-card{padding:24px}
+ .mobile-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid #edf0f5;padding:6px;justify-content:space-around;z-index:5;overflow-x:auto}
+ .mobile-nav button{font-size:10px;padding:9px 5px;text-align:center;white-space:nowrap;width:auto}
+}
+@media(max-width:450px){.grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}}
+`;
 
 export default function App() {
   const [user, setUser] = useState<any>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
+  const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [section, setSection] = useState("home");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const [mode, setMode] = useState<"login" | "signup">("login");
-  const [section, setSection] = useState<Section>("home");
-
+  const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [formProfile, setFormProfile] = useState(emptyProfile);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [now, setNow] = useState(new Date());
 
-  const [clients, setClients] = useState<Client[]>([]);
-  const [leads, setLeads] = useState<Lead[]>([]);
+  const [memberName, setMemberName] = useState("");
+  const [memberRole, setMemberRole] = useState("");
+  const [memberSpecialization, setMemberSpecialization] = useState("");
+  const [memberPhone, setMemberPhone] = useState("");
+  const [memberServiceIds, setMemberServiceIds] = useState<string[]>([]);
 
-  const [clientName, setClientName] = useState("");
-  const [clientPhone, setClientPhone] = useState("");
-  const [clientEmail, setClientEmail] = useState("");
+  const [serviceName, setServiceName] = useState("");
+  const [serviceDescription, setServiceDescription] = useState("");
+  const [servicePrice, setServicePrice] = useState("");
+  const [serviceDuration, setServiceDuration] = useState("60");
 
-  const [leadName, setLeadName] = useState("");
-  const [leadPhone, setLeadPhone] = useState("");
-  const [leadMessage, setLeadMessage] = useState("");
+  const [scheduleStaff, setScheduleStaff] = useState("");
+  const [scheduleDay, setScheduleDay] = useState("1");
+  const [scheduleStart, setScheduleStart] = useState("09:00");
+  const [scheduleEnd, setScheduleEnd] = useState("18:00");
+  const [scheduleDayOff, setScheduleDayOff] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (error) setError(error.message);
-      setUser(data.session?.user ?? null);
-      setLoading(false);
+    const style = document.createElement("style");
+    style.textContent = css;
+    document.head.appendChild(style);
+
+    const timer = window.setInterval(() => setNow(new Date()), 60000);
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session?.user) {
+        setUser(data.session.user);
+        loadAccount(data.session.user);
+      } else {
+        setLoading(false);
+      }
     });
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (session?.user) {
+          setUser(session.user);
+          window.setTimeout(() => loadAccount(session.user), 0);
+        } else {
+          setUser(null);
+          setProfile(null);
+          setMembers([]);
+          setServices([]);
+          setSchedules([]);
+          setLeads([]);
+          setLoading(false);
+        }
+      }
+    );
 
-    return () => subscription.unsubscribe();
+    return () => {
+      window.clearInterval(timer);
+      listener.subscription.unsubscribe();
+      style.remove();
+    };
   }, []);
 
-  useEffect(() => {
-    if (user) {
-      loadData();
-    } else {
-      setClients([]);
-      setLeads([]);
-    }
-  }, [user]);
-
-  async function loadData() {
+  async function loadAccount(currentUser: any) {
+    setLoading(true);
     setError("");
 
-    const [clientsResult, leadsResult] = await Promise.all([
-      supabase.from("clients").select("*").order("created_at", { ascending: false }),
-      supabase.from("leads").select("*").order("created_at", { ascending: false }),
-    ]);
+    const { data, error: profileError } = await supabase
+      .from("business_profiles")
+      .select("*")
+      .eq("user_id", currentUser.id)
+      .maybeSingle();
 
-    if (clientsResult.error) {
-      setError("Ошибка клиентов: " + clientsResult.error.message);
-    } else {
-      setClients(clientsResult.data ?? []);
+    if (profileError) {
+      setError("Ошибка профиля: " + profileError.message);
+      setLoading(false);
+      return;
     }
 
-    if (leadsResult.error) {
-      setError("Ошибка обращений: " + leadsResult.error.message);
-    } else {
-      setLeads(leadsResult.data ?? []);
+    let currentProfile = data;
+
+    if (!currentProfile) {
+      const metadata = currentUser.user_metadata || {};
+      const restored = {
+        ...emptyProfile,
+        owner_name: metadata.owner_name || "",
+        business_name: metadata.business_name || "",
+        business_type: metadata.business_type || "",
+        country: metadata.country || "",
+        city: metadata.city || "",
+        district: metadata.district || "",
+        phone: metadata.phone || "",
+      };
+
+      if (restored.owner_name && restored.business_name) {
+        const { data: saved, error: saveError } = await supabase
+          .from("business_profiles")
+          .insert({ ...restored, user_id: currentUser.id })
+          .select()
+          .single();
+
+        if (saveError) {
+          setError("Не удалось создать профиль: " + saveError.message);
+          setLoading(false);
+          return;
+        }
+        currentProfile = saved;
+      }
     }
+
+    if (!currentProfile) {
+      setError("Профиль бизнеса не найден. Обратись к поддержке.");
+      setLoading(false);
+      return;
+    }
+
+    setProfile(currentProfile);
+
+    const [teamResult, serviceResult, scheduleResult, leadResult] =
+      await Promise.all([
+        supabase.from("team_members").select("*")
+          .eq("business_id", currentProfile.id).order("created_at"),
+        supabase.from("services").select("*")
+          .eq("business_id", currentProfile.id).order("created_at"),
+        supabase.from("staff_schedule").select("*"),
+        supabase.from("leads").select("*")
+          .eq("user_id", currentUser.id).order("created_at", { ascending: false }),
+      ]);
+
+    if (teamResult.error) setError("Ошибка загрузки команды: " + teamResult.error.message);
+    else setMembers(teamResult.data || []);
+
+    if (serviceResult.error) setError("Ошибка загрузки услуг: " + serviceResult.error.message);
+    else setServices(serviceResult.data || []);
+
+    if (scheduleResult.error) setError("Ошибка загрузки расписания: " + scheduleResult.error.message);
+    else setSchedules(scheduleResult.data || []);
+
+    if (leadResult.error) setError("Ошибка загрузки обращений: " + leadResult.error.message);
+    else setLeads(leadResult.data || []);
+
+    setLoading(false);
   }
 
   async function handleAuth(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
-    setMessage("");
+    setNotice("");
 
-    try {
-      if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({ email, password });
-        if (error) throw error;
-
-        setMessage(
-          data.session
-            ? "Регистрация успешна."
-            : "Проверьте почту и подтвердите регистрацию."
-        );
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        setMessage("Вход выполнен.");
+    if (isRegister) {
+      if (!formProfile.owner_name || !formProfile.business_name ||
+          !formProfile.country || !formProfile.city || !formProfile.phone) {
+        setError("Заполни имя, бизнес, страну, город и телефон.");
+        setBusy(false);
+        return;
       }
-    } catch (err: any) {
-      setError(err.message || "Ошибка авторизации.");
-    } finally {
-      setBusy(false);
+
+      const { data, error: authError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { ...formProfile } },
+      });
+
+      if (authError) {
+        setError(authError.message);
+      } else if (data.session?.user) {
+        const { error: saveError } = await supabase
+          .from("business_profiles")
+          .insert({ ...formProfile, user_id: data.session.user.id });
+
+        if (saveError) setError("Аккаунт создан, ошибка профиля: " + saveError.message);
+        else setNotice("Регистрация завершена!");
+      } else {
+        setNotice("Проверь почту и подтверди регистрацию. Затем войди в аккаунт.");
+        setIsRegister(false);
+      }
+    } else {
+      const { error: authError } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (authError) setError(authError.message);
     }
+
+    setBusy(false);
+  }
+
+  async function addMember(event: FormEvent) {
+    event.preventDefault();
+    if (!profile || !memberName.trim()) return;
+    setBusy(true);
+    setError("");
+
+    const { data, error: insertError } = await supabase
+      .from("team_members")
+      .insert({
+        business_id: profile.id,
+        name: memberName.trim(),
+        role: memberRole,
+        specialization: memberSpecialization,
+        phone: memberPhone,
+      })
+      .select()
+      .single();
+
+    if (insertError) {
+      setError("Не удалось добавить сотрудника: " + insertError.message);
+    } else {
+      if (memberServiceIds.length) {
+        const rows = memberServiceIds.map(serviceId => ({
+          staff_id: data.id,
+          service_id: serviceId,
+        }));
+        const { error: relationError } = await supabase.from("staff_services").insert(rows);
+        if (relationError) setError("Сотрудник добавлен, но услуги не назначены: " + relationError.message);
+      }
+      setMembers([...members, data]);
+      setMemberName("");
+      setMemberRole("");
+      setMemberSpecialization("");
+      setMemberPhone("");
+      setMemberServiceIds([]);
+    }
+    setBusy(false);
+  }
+
+  async function deleteMember(member: Member) {
+    if (!window.confirm(`Удалить сотрудника ${member.name}?`)) return;
+    const { error: deleteError } = await supabase
+      .from("team_members").delete().eq("id", member.id);
+
+    if (deleteError) setError(deleteError.message);
+    else {
+      setMembers(members.filter(item => item.id !== member.id));
+      setSchedules(schedules.filter(item => item.staff_id !== member.id));
+    }
+  }
+
+  async function addService(event: FormEvent) {
+    event.preventDefault();
+    if (!profile || !serviceName.trim()) return;
+    setBusy(true);
+
+    const { data, error: insertError } = await supabase
+      .from("services")
+      .insert({
+        business_id: profile.id,
+        name: serviceName.trim(),
+        description: serviceDescription,
+        price: servicePrice ? Number(servicePrice) : null,
+        duration_minutes: Number(serviceDuration) || 60,
+      })
+      .select()
+      .single();
+
+    if (insertError) setError("Не удалось добавить услугу: " + insertError.message);
+    else {
+      setServices([...services, data]);
+      setServiceName("");
+      setServiceDescription("");
+      setServicePrice("");
+      setServiceDuration("60");
+    }
+    setBusy(false);
+  }
+
+  async function deleteService(service: Service) {
+    if (!window.confirm(`Удалить услугу «${service.name}»?`)) return;
+    const { error: deleteError } = await supabase
+      .from("services").delete().eq("id", service.id);
+
+    if (deleteError) setError(deleteError.message);
+    else setServices(services.filter(item => item.id !== service.id));
+  }
+
+  async function addSchedule(event: FormEvent) {
+    event.preventDefault();
+    if (!scheduleStaff) {
+      setError("Сначала выбери сотрудника.");
+      return;
+    }
+
+    setBusy(true);
+    const { data, error: insertError } = await supabase
+      .from("staff_schedule")
+      .insert({
+        staff_id: scheduleStaff,
+        day_of_week: Number(scheduleDay),
+        start_time: scheduleStart,
+        end_time: scheduleEnd,
+        is_day_off: scheduleDayOff,
+      })
+      .select()
+      .single();
+
+    if (insertError) setError("Не удалось сохранить график: " + insertError.message);
+    else setSchedules([...schedules, data]);
+    setBusy(false);
+  }
+
+  async function deleteSchedule(item: Schedule) {
+    const { error: deleteError } = await supabase
+      .from("staff_schedule").delete().eq("id", item.id);
+
+    if (deleteError) setError(deleteError.message);
+    else setSchedules(schedules.filter(row => row.id !== item.id));
   }
 
   async function logout() {
-    const { error } = await supabase.auth.signOut();
-    if (error) setError(error.message);
-    else setMessage("Вы вышли из аккаунта.");
+    await supabase.auth.signOut();
   }
 
-  async function addClient(event: FormEvent) {
-    event.preventDefault();
-    if (!user || !clientName.trim()) return;
+  const greeting = now.getHours() < 12
+    ? "Доброе утро"
+    : now.getHours() < 18
+      ? "Добрый день"
+      : "Добрый вечер";
 
-    setBusy(true);
-    setError("");
-    setMessage("");
+  const dateText = now.toLocaleDateString("ru-RU", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric",
+  });
 
-    const { error } = await supabase.from("clients").insert({
-      name: clientName.trim(),
-      phone: clientPhone.trim() || null,
-      email: clientEmail.trim() || null,
-      user_id: user.id,
-    });
-
-    setBusy(false);
-
-    if (error) {
-      setError("Не удалось добавить клиента: " + error.message);
-      return;
-    }
-
-    setClientName("");
-    setClientPhone("");
-    setClientEmail("");
-    setMessage("Клиент добавлен.");
-    await loadData();
-  }
-
-  async function addLead(event: FormEvent) {
-    event.preventDefault();
-    if (!user || !leadName.trim()) return;
-
-    setBusy(true);
-    setError("");
-    setMessage("");
-
-    const { error } = await supabase.from("leads").insert({
-      name: leadName.trim(),
-      phone: leadPhone.trim() || null,
-      message: leadMessage.trim() || null,
-      status: "new",
-      user_id: user.id,
-    });
-
-    setBusy(false);
-
-    if (error) {
-      setError("Не удалось добавить обращение: " + error.message);
-      return;
-    }
-
-    setLeadName("");
-    setLeadPhone("");
-    setLeadMessage("");
-    setMessage("Обращение сохранено.");
-    await loadData();
-  }
+  const nav = [
+    { id: "home", label: "Обзор", icon: "⌂" },
+    { id: "team", label: "Команда", icon: "♙" },
+    { id: "services", label: "Услуги", icon: "◇" },
+    { id: "schedule", label: "Расписание", icon: "▦" },
+    { id: "leads", label: "Обращения", icon: "▤" },
+    { id: "assistant", label: "AI-администратор", icon: "✧" },
+  ];
 
   if (loading) {
-    return <div className="loading">Загрузка BizPilot AI...</div>;
+    return <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "#315eb8" }}>
+      Загружаем BizPilot AI…
+    </div>;
   }
 
   if (!user) {
     return (
       <div className="auth-page">
-        <div className="auth-card">
-          <div className="logo">✦ BizPilot AI</div>
-          <h1>{mode === "login" ? "С возвращением" : "Создать аккаунт"}</h1>
-          <p className="muted">AI-помощник для управления вашим бизнесом</p>
+        <form className="auth-card" onSubmit={handleAuth}>
+          <div className="brand">BizPilot<span> AI</span></div>
+          <h1>{isRegister ? "Создайте аккаунт" : "С возвращением"}</h1>
+          <p className="muted">
+            {isRegister ? "Настройте AI-администратора для своего бизнеса." : "Войдите в рабочее пространство бизнеса."}
+          </p>
 
-          <form onSubmit={handleAuth} className="form">
-            <label>Электронная почта</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
-              required
-            />
+          {isRegister && <>
+            <div className="field">
+              <label>Ваше имя *</label>
+              <input required value={formProfile.owner_name}
+                onChange={e => setFormProfile({ ...formProfile, owner_name: e.target.value })}
+                placeholder="Ваше имя" />
+            </div>
+            <div className="field">
+              <label>Название бизнеса *</label>
+              <input required value={formProfile.business_name}
+                onChange={e => setFormProfile({ ...formProfile, business_name: e.target.value })}
+                placeholder="Название компании" />
+            </div>
+            <div className="field">
+              <label>Сфера деятельности</label>
+              <select value={formProfile.business_type}
+                onChange={e => setFormProfile({ ...formProfile, business_type: e.target.value })}>
+                <option value="">Выберите сферу</option>
+                <option>Салон красоты</option>
+                <option>Стоматология</option>
+                <option>Медицинский центр</option>
+                <option>Автосервис</option>
+                <option>Фитнес-клуб</option>
+                <option>Магазин</option>
+                <option>Другое</option>
+              </select>
+            </div>
+            <div className="form-grid">
+              <div className="field">
+                <label>Страна *</label>
+                <input required value={formProfile.country}
+                  onChange={e => setFormProfile({ ...formProfile, country: e.target.value })}
+                  placeholder="Страна" />
+              </div>
+              <div className="field">
+                <label>Город *</label>
+                <input required value={formProfile.city}
+                  onChange={e => setFormProfile({ ...formProfile, city: e.target.value })}
+                  placeholder="Город" />
+              </div>
+            </div>
+            <div className="field">
+              <label>Район</label>
+              <input value={formProfile.district}
+                onChange={e => setFormProfile({ ...formProfile, district: e.target.value })}
+                placeholder="Район, необязательно" />
+            </div>
+            <div className="field">
+              <label>Телефон *</label>
+              <input required value={formProfile.phone}
+                onChange={e => setFormProfile({ ...formProfile, phone: e.target.value })}
+                placeholder="+7..." />
+            </div>
+          </>}
 
+          <div className="field">
+            <label>Email</label>
+            <input required type="email" value={email}
+              onChange={e => setEmail(e.target.value)} placeholder="name@example.com" />
+          </div>
+          <div className="field">
             <label>Пароль</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Не менее 6 символов"
-              minLength={6}
-              required
-            />
-
-            <button className="primary" disabled={busy}>
-              {busy ? "Подождите..." : mode === "login" ? "Войти" : "Зарегистрироваться"}
-            </button>
-          </form>
-
-          <button
-            className="link-button"
-            onClick={() => {
-              setMode(mode === "login" ? "signup" : "login");
-              setError("");
-              setMessage("");
-            }}
-          >
-            {mode === "login"
-              ? "Нет аккаунта? Зарегистрироваться"
-              : "Уже есть аккаунт? Войти"}
-          </button>
+            <input required type="password" minLength={6} value={password}
+              onChange={e => setPassword(e.target.value)} placeholder="Не менее 6 символов" />
+          </div>
 
           {error && <div className="error">{error}</div>}
-          {message && <div className="success">{message}</div>}
-        </div>
+          {notice && <div className="success">{notice}</div>}
+
+          <button className="primary full" disabled={busy}>
+            {busy ? "Подождите…" : isRegister ? "Создать аккаунт" : "Войти"}
+          </button>
+          <div style={{ textAlign: "center", marginTop: 15 }}>
+            <span className="muted">{isRegister ? "Уже есть аккаунт?" : "Впервые в BizPilot AI?"} </span>
+            <button type="button" className="link" onClick={() => {
+              setIsRegister(!isRegister);
+              setError("");
+              setNotice("");
+            }}>
+              {isRegister ? "Войти" : "Регистрация"}
+            </button>
+          </div>
+        </form>
       </div>
     );
   }
 
-  const navItems: { id: Section; icon: string; label: string }[] = [
-    { id: "home", icon: "⌂", label: "Главная" },
-    { id: "clients", icon: "♙", label: "Клиенты" },
-    { id: "leads", icon: "▤", label: "Обращения" },
-    { id: "assistant", icon: "✧", label: "AI-чат" },
-  ];
-
-  const titles: Record<Section, string> = {
-    home: "Главная",
-    clients: "Клиенты",
-    leads: "Обращения",
-    assistant: "AI-помощник",
-  };
+  if (!profile) {
+    return <div className="auth-page">
+      <div className="auth-card">
+        <div className="brand">BizPilot<span> AI</span></div>
+        <h2>Профиль бизнеса не найден</h2>
+        <p className="muted">Выйди из аккаунта и войди снова. Если проблема останется, сообщи нам.</p>
+        {error && <div className="error">{error}</div>}
+        <button className="primary" onClick={logout}>Выйти</button>
+      </div>
+    </div>;
+  }
 
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="logo">✦ BizPilot AI</div>
-        <div className="sidebar-label">РАБОЧЕЕ ПРОСТРАНСТВО</div>
-
-        {navItems.map((item) => (
-          <button
-            key={item.id}
-            className={`nav-button ${section === item.id ? "active" : ""}`}
-            onClick={() => {
-              setSection(item.id);
-              setError("");
-              setMessage("");
-            }}
-          >
-            <span>{item.icon}</span>
-            {item.label}
+        <div className="brand">BizPilot<span> AI</span></div>
+        <div className="nav-label">Рабочее пространство</div>
+        {nav.map(item => (
+          <button key={item.id}
+            className={`nav-btn ${section === item.id ? "active" : ""}`}
+            onClick={() => setSection(item.id)}>
+            {item.icon}　{item.label}
           </button>
         ))}
-
         <div className="sidebar-bottom">
-          <div className="user-info">
-            <div className="avatar">{user.email?.charAt(0).toUpperCase()}</div>
-            <div className="user-text">
-              <strong>Мой аккаунт</strong>
-              <span>{user.email}</span>
-            </div>
-          </div>
-          <button className="logout" onClick={logout}>Выйти из аккаунта</button>
+          <div className="nav-label">Аккаунт</div>
+          <button className="nav-btn" onClick={logout}>↪　Выйти</button>
         </div>
       </aside>
 
       <main className="main">
-        <header className="header">
+        <div className="topbar">
           <div>
-            <div className="breadcrumb">BizPilot AI / Рабочее пространство</div>
-            <h1>{titles[section]}</h1>
+            <small>Рабочее пространство</small>
+            <div style={{ fontWeight: 700, marginTop: 4 }}>{profile.business_name}</div>
           </div>
-          <div className="account-status">● Аккаунт активен</div>
-        </header>
+          <div className="avatar">{profile.owner_name.charAt(0).toUpperCase()}</div>
+        </div>
 
         {error && <div className="error">{error}</div>}
-        {message && <div className="success">{message}</div>}
+        {notice && <div className="success">{notice}</div>}
 
-        {section === "home" && (
-          <>
-            <section className="welcome">
-              <h2>Добро пожаловать в BizPilot AI</h2>
-              <p className="muted">
-                Управляйте клиентами и обращениями вашего бизнеса в одном месте.
-              </p>
-            </section>
-
-            <div className="stats">
-              <div className="stat-card">
-                <span>Всего клиентов</span>
-                <strong>{clients.length}</strong>
-                <small>Ваши сохранённые клиенты</small>
-              </div>
-              <div className="stat-card">
-                <span>Обращения</span>
-                <strong>{leads.length}</strong>
-                <small>Ваши сохранённые обращения</small>
-              </div>
-              <div className="stat-card">
-                <span>Статус</span>
-                <strong className="active-text">Активен</strong>
-                <small>Аккаунт подключён</small>
-              </div>
-            </div>
-
-            <section className="panel">
-              <h2>Быстрые действия</h2>
-              <p className="muted">Выберите раздел, чтобы продолжить работу.</p>
-              <div className="actions">
-                <button className="primary" onClick={() => setSection("clients")}>
-                  Открыть клиентов
-                </button>
-                <button className="secondary" onClick={() => setSection("leads")}>
-                  Открыть обращения
-                </button>
-              </div>
-            </section>
-          </>
-        )}
-
-        {section === "clients" && (
-          <>
-            <section className="panel">
-              <h2>Добавить клиента</h2>
-              <form onSubmit={addClient} className="form">
-                <label>Имя клиента *</label>
-                <input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Имя клиента" required />
-                <label>Телефон</label>
-                <input value={clientPhone} onChange={(e) => setClientPhone(e.target.value)} placeholder="+7..." />
-                <label>Электронная почта</label>
-                <input type="email" value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} placeholder="name@example.com" />
-                <button className="primary" disabled={busy}>
-                  {busy ? "Сохранение..." : "Сохранить клиента"}
-                </button>
-              </form>
-            </section>
-
-            <section className="panel">
-              <h2>Список клиентов ({clients.length})</h2>
-              {clients.length === 0 ? (
-                <p className="muted">Пока клиентов нет.</p>
-              ) : (
-                <div className="list">
-                  {clients.map((client) => (
-                    <div className="list-item" key={client.id}>
-                      <div className="item-avatar">{client.name.charAt(0).toUpperCase()}</div>
-                      <div className="item-content">
-                        <strong>{client.name}</strong>
-                        <span>{client.phone || "Телефон не указан"}</span>
-                        {client.email && <span>{client.email}</span>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </>
-        )}
-
-        {section === "leads" && (
-          <>
-            <section className="panel">
-              <h2>Новое обращение</h2>
-              <form onSubmit={addLead} className="form">
-                <label>Имя клиента *</label>
-                <input value={leadName} onChange={(e) => setLeadName(e.target.value)} placeholder="Имя клиента" required />
-                <label>Телефон</label>
-                <input value={leadPhone} onChange={(e) => setLeadPhone(e.target.value)} placeholder="+7..." />
-                <label>Сообщение</label>
-                <textarea value={leadMessage} onChange={(e) => setLeadMessage(e.target.value)} placeholder="Что интересует клиента?" rows={4} />
-                <button className="primary" disabled={busy}>
-                  {busy ? "Сохранение..." : "Сохранить обращение"}
-                </button>
-              </form>
-            </section>
-
-            <section className="panel">
-              <h2>Все обращения ({leads.length})</h2>
-              {leads.length === 0 ? (
-                <p className="muted">Пока обращений нет.</p>
-              ) : (
-                <div className="list">
-                  {leads.map((lead) => (
-                    <div className="list-item lead-item" key={lead.id}>
-                      <div className="item-content">
-                        <strong>{lead.name}</strong>
-                        <span>{lead.phone || "Телефон не указан"}</span>
-                        <p>{lead.message || "Без сообщения"}</p>
-                        <small className="lead-status">{lead.status || "new"}</small>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          </>
-        )}
-
-        {section === "assistant" && (
-          <section className="panel">
-            <div className="assistant-icon">✧</div>
-            <h2>AI-помощник</h2>
-            <p className="muted">Здесь будет интеллектуальный помощник вашего бизнеса.</p>
-            <div className="notice">
-              Подключение настоящего AI пока не выполнено. Сейчас доступны сохранение клиентов и обращений.
-            </div>
+        {section === "home" && <>
+          <section className="welcome">
+            <div className="date">{dateText}</div>
+            <h1>{greeting}, {profile.owner_name}!</h1>
+            <p>{profile.business_name} {profile.city ? `· ${profile.city}` : ""}</p>
+            <p>Ваше рабочее пространство BizPilot AI готово.</p>
           </section>
-        )}
+          <div className="grid">
+            <div className="stat">
+              <div className="stat-label">Сотрудники</div>
+              <div className="stat-number">{members.length}</div>
+            </div>
+            <div className="stat">
+              <div className="stat-label">Услуги</div>
+              <div className="stat-number">{services.length}</div>
+            </div>
+            <div className="stat">
+              <div className="stat-label">Обращения</div>
+              <div className="stat-number">{leads.length}</div>
+            </div>
+          </div>
+          <section className="panel">
+            <h2>Последние обращения</h2>
+            {leads.length === 0
+              ? <div className="empty">Пока нет обращений. Здесь будут отображаться запросы клиентов.</div>
+              : leads.slice(0, 5).map(lead => (
+                <div className="lead" key={lead.id}>
+                  <strong>{lead.name}</strong>
+                  <small>{lead.phone || "Телефон не указан"} · {lead.status || "Без статуса"}</small>
+                  {lead.message && <p>{lead.message}</p>}
+                </div>
+              ))}
+          </section>
+        </>}
+
+        {section === "team" && <>
+          <section className="panel">
+            <h2>Добавить сотрудника</h2>
+            <p className="muted">Добавляй врачей, мастеров, специалистов и других сотрудников.</p>
+            <form onSubmit={addMember}>
+              <div className="form-grid">
+                <div className="field">
+                  <label>Имя сотрудника *</label>
+                  <input required value={memberName} onChange={e => setMemberName(e.target.value)} placeholder="Имя и фамилия" />
+                </div>
+                <div className="field">
+                  <label>Должность</label>
+                  <input value={memberRole} onChange={e => setMemberRole(e.target.value)} placeholder="Врач, мастер, тренер…" />
+                </div>
+                <div className="field">
+                  <label>Специализация</label>
+                  <input value={memberSpecialization} onChange={e => setMemberSpecialization(e.target.value)} placeholder="Направление работы" />
+                </div>
+                <div className="field">
+                  <label>Телефон</label>
+                  <input value={memberPhone} onChange={e => setMemberPhone(e.target.value)} placeholder="Контактный номер" />
+                </div>
+              </div>
+              {services.length > 0 && <>
+                <div style={{ fontSize: 13, fontWeight: 700, margin: "15px 0 8px" }}>Услуги сотрудника</div>
+                {services.map(service => (
+                  <label key={service.id} style={{ display: "flex", gap: 9, padding: "7px 0", fontSize: 13 }}>
+                    <input type="checkbox" checked={memberServiceIds.includes(service.id)}
+                      onChange={e => setMemberServiceIds(old =>
+                        e.target.checked ? [...old, service.id] : old.filter(id => id !== service.id)
+                      )} />
+                    {service.name}
+                  </label>
+                ))}
+              </>}
+              <button className="primary" disabled={busy}>Добавить сотрудника</button>
+            </form>
+          </section>
+
+          <section className="panel">
+            <h2>Моя команда · {members.length}</h2>
+            {members.length === 0
+              ? <div className="empty">Пока нет сотрудников. Добавь первого специалиста выше.</div>
+              : <div className="item-grid">
+                {members.map(member => (
+                  <div className="item-card" key={member.id}>
+                    <h3>{member.name}</h3>
+                    <span className="badge">{member.role || "Сотрудник"}</span>
+                    <p>{member.specialization || "Специализация не указана"}</p>
+                    <p>{member.phone || "Телефон не указан"}</p>
+                    <div className="actions">
+                      <button className="danger" onClick={() => deleteMember(member)}>Удалить</button>
+                    </div>
+                  </div>
+                ))}
+              </div>}
+          </section>
+        </>}
+
+        {section === "services" && <>
+          <section className="panel">
+            <h2>Добавить услугу</h2>
+            <form onSubmit={addService}>
+              <div className="form-grid">
+                <div className="field">
+                  <label>Название услуги *</label>
+                  <input required value={serviceName} onChange={e => setServiceName(e.target.value)} placeholder="Например, консультация" />
+                </div>
+                <div className="field">
+                  <label>Стоимость</label>
+                  <input type="number" min="0" value={servicePrice} onChange={e => setServicePrice(e.target.value)} placeholder="Цена" />
+                </div>
+                <div className="field">
+                  <label>Длительность в минутах</label>
+                  <input type="number" min="1" value={serviceDuration} onChange={e => setServiceDuration(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label>Описание</label>
+                  <input value={serviceDescription} onChange={e => setServiceDescription(e.target.value)} placeholder="Краткое описание" />
+                </div>
+              </div>
+              <button className="primary" disabled={busy}>Добавить услугу</button>
+            </form>
+          </section>
+
+          <section className="panel">
+            <h2>Услуги бизнеса · {services.length}</h2>
+            {services.length === 0
+              ? <div className="empty">Пока нет услуг. Добавь первую услугу выше.</div>
+              : <div className="item-grid">
+                {services.map(service => (
+                  <div className="item-card" key={service.id}>
+                    <h3>{service.name}</h3>
+                    <p>{service.description || "Описание не добавлено"}</p>
+                    <p>Длительность: {service.duration_minutes} мин.</p>
+                    <strong>{service.price === null ? "Цена не указана" : `${service.price} ₽`}</strong>
+                    <div className="actions">
+                      <button className="danger" onClick={() => deleteService(service)}>Удалить</button>
+                    </div>
+                  </div>
+                ))}
+              </div>}
+          </section>
+        </>}
+
+        {section === "schedule" && <>
+          <section className="panel">
+            <h2>Рабочее расписание</h2>
+            <p className="muted">Добавляй рабочие часы или выходные для каждого специалиста.</p>
+            {members.length === 0
+              ? <div className="empty">Сначала добавь сотрудников в разделе «Команда».</div>
+              : <form onSubmit={addSchedule}>
+                <div className="field">
+                  <label>Сотрудник</label>
+                  <select required value={scheduleStaff} onChange={e => setScheduleStaff(e.target.value)}>
+                    <option value="">Выбери сотрудника</option>
+                    {members.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
+                  </select>
+                </div>
+                <div className="field">
+                  <label>День недели</label>
+                  <select value={scheduleDay} onChange={e => setScheduleDay(e.target.value)}>
+                    {days.map((day, index) => <option key={index} value={index}>{day}</option>)}
+                  </select>
+                </div>
+                <label style={{ display: "flex", gap: 9, margin: "14px 0", fontSize: 14 }}>
+                  <input type="checkbox" checked={scheduleDayOff} onChange={e => setScheduleDayOff(e.target.checked)} />
+                  Выходной день
+                </label>
+                {!scheduleDayOff && <div className="form-grid">
+                  <div className="field">
+                    <label>Начало работы</label>
+                    <input type="time" value={scheduleStart} onChange={e => setScheduleStart(e.target.value)} required />
+                  </div>
+                  <div className="field">
+                    <label>Конец работы</label>
+                    <input type="time" value={scheduleEnd} onChange={e => setScheduleEnd(e.target.value)} required />
+                  </div>
+                </div>}
+                <button className="primary" disabled={busy}>Сохранить график</button>
+              </form>}
+          </section>
+
+          <section className="panel">
+            <h2>Расписание сотрудников</h2>
+            {schedules.length === 0
+              ? <div className="empty">Расписание пока не настроено.</div>
+              : members.map(member => {
+                const rows = schedules.filter(item => item.staff_id === member.id);
+                if (!rows.length) return null;
+                return <div key={member.id} className="lead">
+                  <strong>{member.name}</strong>
+                  {rows.sort((a, b) => a.day_of_week - b.day_of_week).map(item => (
+                    <div key={item.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "7px 0" }}>
+                      <span style={{ fontSize: 13 }}>
+                        {days[item.day_of_week]} · {item.is_day_off ? "Выходной" : `${item.start_time.slice(0,5)}–${item.end_time.slice(0,5)}`}
+                      </span>
+                      <button className="danger" onClick={() => deleteSchedule(item)}>Удалить</button>
+                    </div>
+                  ))}
+                </div>;
+              })}
+          </section>
+        </>}
+
+        {section === "leads" && <section className="panel">
+          <h2>Обращения клиентов</h2>
+          <p className="muted">Здесь будут собираться обращения, поступившие вашему AI-администратору.</p>
+          {leads.length === 0
+            ? <div className="empty">Обращений пока нет.</div>
+            : leads.map(lead => (
+              <div className="lead" key={lead.id}>
+                <strong>{lead.name}</strong>
+                <small>{lead.phone || "Телефон не указан"} · {lead.status || "Без статуса"}</small>
+                {lead.message && <p>{lead.message}</p>}
+                <small>{new Date(lead.created_at).toLocaleString("ru-RU")}</small>
+              </div>
+            ))}
+        </section>}
+
+        {section === "assistant" && <section className="panel">
+          <h2>AI-администратор</h2>
+          <div className="chat-placeholder">
+            <div style={{ fontSize: 34, color: "#527bc1" }}>✧</div>
+            <h2 style={{ marginTop: 12 }}>Ваш цифровой администратор</h2>
+            <p className="muted">
+              Здесь будет настраиваться AI-администратор, который сможет отвечать на вопросы клиентов,
+              рассказывать об услугах и принимать заявки.
+            </p>
+            <p className="muted">
+              Подключение настоящего AI, проверку свободного времени и автоматическую запись сделаем следующим этапом.
+            </p>
+          </div>
+        </section>}
       </main>
 
       <nav className="mobile-nav">
-        {navItems.map((item) => (
-          <button
-            key={item.id}
-            className={`mobile-nav-item ${section === item.id ? "selected" : ""}`}
-            onClick={() => {
-              setSection(item.id);
-              setError("");
-              setMessage("");
-            }}
-          >
-            <span className="mobile-icon">{item.icon}</span>
-            <span>{item.label}</span>
+        {nav.map(item => (
+          <button key={item.id}
+            className="nav-btn"
+            style={{ color: section === item.id ? "#315eb8" : "#657187" }}
+            onClick={() => setSection(item.id)}>
+            {item.icon} {item.label}
           </button>
         ))}
       </nav>
-          </div>
+    </div>
   );
 }
-
-const styles = `
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  background: #0b1020;
-  color: #f1f5f9;
-  font-family: Arial, sans-serif;
-}
-
-button, input, textarea {
-  font: inherit;
-}
-
-button {
-  cursor: pointer;
-}
-
-.loading {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  color: #cbd5e1;
-}
-
-.auth-page {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-}
-
-.auth-card {
-  width: 100%;
-  max-width: 420px;
-  padding: 32px;
-  background: #151d32;
-  border: 1px solid #293550;
-  border-radius: 20px;
-}
-
-.logo {
-  color: #a78bfa;
-  font-size: 22px;
-  font-weight: bold;
-  margin-bottom: 28px;
-}
-
-h1 {
-  font-size: 28px;
-  margin: 0 0 12px;
-}
-
-h2 {
-  font-size: 20px;
-  margin: 0 0 12px;
-}
-
-.muted, small {
-  color: #94a3b8;
-}
-
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 20px;
-}
-
-.form label {
-  color: #cbd5e1;
-  font-size: 14px;
-}
-
-.form input, .form textarea {
-  width: 100%;
-  padding: 13px 14px;
-  border: 1px solid #334155;
-  border-radius: 10px;
-  background: #0f172a;
-  color: white;
-  outline: none;
-}
-
-.form input:focus, .form textarea:focus {
-  border-color: #8b5cf6;
-}
-
-.primary, .secondary, .link-button, .logout {
-  border: 0;
-  border-radius: 10px;
-  padding: 13px 16px;
-  font-weight: bold;
-}
-
-.primary {
-  background: #7c3aed;
-  color: white;
-}
-
-.primary:disabled {
-  opacity: .6;
-}
-
-.secondary {
-  background: #26334e;
-  color: white;
-}
-
-.link-button {
-  margin-top: 16px;
-  width: 100%;
-  background: transparent;
-  color: #c4b5fd;
-}
-
-.error, .success, .notice {
-  padding: 13px;
-  border-radius: 10px;
-  margin: 16px 0;
-  overflow-wrap: anywhere;
-}
-
-.error {
-  background: #451d2a;
-  color: #fecaca;
-}
-
-.success {
-  background: #153b32;
-  color: #bbf7d0;
-}
-
-.notice {
-  background: #292348;
-  color: #ddd6fe;
-}
-
-.app {
-  min-height: 100vh;
-}
-
-.sidebar {
-  width: 250px;
-  position: fixed;
-  inset: 0 auto 0 0;
-  padding: 28px 18px;
-  background: #111a2e;
-  border-right: 1px solid #26334e;
-  display: flex;
-  flex-direction: column;
-}
-
-.sidebar-label, .breadcrumb {
-  color: #64748b;
-  font-size: 11px;
-  letter-spacing: 1px;
-  margin-bottom: 18px;
-}
-
-.nav-button {
-  width: 100%;
-  text-align: left;
-  padding: 13px;
-  margin-bottom: 7px;
-  border: 0;
-  border-radius: 10px;
-  color: #cbd5e1;
-  background: transparent;
-}
-
-.nav-button span {
-  margin-right: 12px;
-}
-
-.nav-button.active {
-  background: #31245c;
-  color: #ddd6fe;
-}
-
-.sidebar-bottom {
-  margin-top: auto;
-}
-
-.user-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 15px;
-}
-
-.avatar, .item-avatar {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: #433078;
-  color: white;
-  flex-shrink: 0;
-}
-
-.user-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-
-.user-text span {
-  color: #94a3b8;
-}
-
-.logout {
-  width: 100%;
-  background: #26334e;
-  color: #cbd5e1;
-}
-
-.main {
-  margin-left: 250px;
-  padding: 35px;
-  max-width: 1500px;
-}
-
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 30px;
-}
-
-.header h1 {
-  margin: 0;
-}
-
-.account-status {
-  color: #86efac;
-  font-size: 13px;
-}
-
-.welcome, .panel, .stat-card {
-  background: #151d32;
-  border: 1px solid #293550;
-  border-radius: 16px;
-  padding: 24px;
-  margin-bottom: 20px;
-}
-
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin: 20px 0;
-}
-
-.stat-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 0;
-}
-
-.stat-card span {
-  color: #94a3b8;
-  font-size: 14px;
-}
-
-.stat-card strong {
-  font-size: 30px;
-}
-
-.stat-card small {
-  font-size: 12px;
-}
-
-.active-text {
-  color: #86efac;
-}
-
-.actions {
-  display: flex;
-  gap: 12px;
-  margin-top: 20px;
-}
-
-.list {
-  display: flex;
-  flex-direction: column;
-}
-
-.list-item {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  padding: 15px 0;
-  border-bottom: 1px solid #293550;
-}
-
-.item-content {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.item-content span, .item-content p {
-  color: #94a3b8;
-  font-size: 14px;
-  margin: 0;
-}
-
-.lead-status {
-  color: #c4b5fd;
-}
-
-.assistant-icon {
-  font-size: 35px;
-  color: #c4b5fd;
-  margin-bottom: 12px;
-}
-
-.mobile-nav {
-  display: none;
-}
-
-@media (max-width: 700px) {
-  .sidebar {
-    display: none;
-  }
-
-  .main {
-    margin-left: 0;
-    padding: 22px 16px 105px;
-  }
-
-  .header {
-    align-items: flex-start;
-    gap: 10px;
-  }
-
-  .header h1 {
-    font-size: 25px;
-  }
-
-  .account-status {
-    font-size: 11px;
-    white-space: nowrap;
-    padding-top: 5px;
-  }
-
-  .breadcrumb {
-    font-size: 10px;
-    margin-bottom: 12px;
-  }
-
-  .stats {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-
-  .stat-card {
-    padding: 18px;
-  }
-
-  .stat-card strong {
-    font-size: 26px;
-  }
-
-  .welcome, .panel {
-    padding: 19px;
-  }
-
-  .actions {
-    flex-direction: column;
-  }
-
-  .actions button {
-    width: 100%;
-  }
-
-  .mobile-nav {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    position: fixed;
-    z-index: 10;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    padding: 9px 5px calc(9px + env(safe-area-inset-bottom));
-    background: #111a2e;
-    border-top: 1px solid #334155;
-  }
-
-  .mobile-nav-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 5px;
-    border: 0;
-    background: transparent;
-    color: #94a3b8;
-    font-size: 10px;
-    padding: 5px 2px;
-  }
-
-  .mobile-nav-item.selected {
-    color: #c4b5fd;
-  }
-
-  .mobile-icon {
-    font-size: 20px;
-  }
-
-  .auth-card {
-    padding: 24px;
-  }
-}
-`;
-
-const styleElement = document.createElement("style");
-styleElement.textContent = styles;
-document.head.appendChild(styleElement);
