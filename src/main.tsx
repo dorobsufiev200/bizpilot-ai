@@ -1,12 +1,13 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import PublicBusiness from "./PublicBusiness";
 import "./index.css";
 
-ReactDOM.createRoot(
-  document.getElementById("root")!
-).render(
+const isPublicPage = window.location.pathname === "/barber-house";
+
+ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    {isPublicPage ? <PublicBusiness /> : <App />}
   </React.StrictMode>
 );
