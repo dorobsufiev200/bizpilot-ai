@@ -172,7 +172,7 @@ export default function App() {
   const [section, setSection] = useState("home");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [isRegister, setIsRegister] = useState(false);
+  const [isRegister, setIsRegister] = useState(window.location.pathname === "/register");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [formProfile, setFormProfile] = useState(emptyProfile);
