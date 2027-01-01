@@ -13,6 +13,7 @@ type Profile = {
   district: string;
   phone: string;
   currency?: string | null;
+  slug: string;
 };
 type Member = { id: string; name: string; role: string | null; specialization: string | null; phone: string | null; is_active: boolean };
 type Service = { id: string; name: string; description: string | null; duration_minutes: number; price: number | null };
