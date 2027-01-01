@@ -807,51 +807,61 @@ export default function App() {
         {section === "services" && (
           <>
             <section className="panel">
-              <h2>Добавить услугу</h2>
-              <form onSubmit={addService}>
-                <div className="form-grid">
-                  <div className="field">
-                    <label>Название услуги *</label>
-                    <input
-                      required
-                      value={serviceName}
-                      onChange={(e) => setServiceName(e.target.value)}
-                      placeholder="Например, консультация"
-                    />
-                  </div>
-                  <div className="field">
-                    <label>Стоимость</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={servicePrice}
-                      onChange={(e) => setServicePrice(e.target.value)}
-                      placeholder="Цена"
-                    />
-                  </div>
-                  <div className="field">
-                    <label>Длительность в минутах</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={serviceDuration}
-                      onChange={(e) => setServiceDuration(e.target.value)}
-                    />
-                  </div>
-                  <div className="field">
-                    <label>Описание</label>
-                    <input
-                      value={serviceDescription}
-                      onChange={(e) => setServiceDescription(e.target.value)}
-                      placeholder="Краткое описание"
-                    />
-                  </div>
-                </div>
-                <button className="primary" disabled={busy}>
-                  {busy ? "Сохраняем…" : "Добавить услугу"}
-                </button>
-              </form>
-            </section>
+  <h2>Публичная страница бизнеса</h2>
+  <p className="muted">
+    Ваша страница для клиентов. Отправьте им ссылку на услуги и команду.
+  </p>
+
+  {profile.slug ? (
+    <>
+      <p style={{ wordBreak: "break-all", color: "#315eb8", fontWeight: 700 }}>
+        {window.location.origin}/b/{profile.slug}
+      </p>
+      <div className="actions">
+        <a
+          className="secondary"
+          href={`/b/${profile.slug}`}
+          target="_blank"
+          rel="noreferrer"
+          style={{ textDecoration: "none", display: "inline-block" }}
+        >
+          Открыть страницу
+        </a>
+        <button
+          className="primary"
+          onClick={() =>
+            navigator.clipboard.writeText(
+              `${window.location.origin}/b/${profile.slug}`
+            )
+          }
+        >
+          Копировать ссылку
+        </button>
+      </div>
+    </>
+  ) : (
+    <p className="muted">Публичная ссылка ещё создаётся.</p>
+  )}
+</section>
+
+<section className="panel">
+  <h2>Последние обращения</h2>
+  {leads.length === 0 ? (
+    <div className="empty">
+      Пока нет обращений. Здесь будут отображаться запросы клиентов.
+    </div>
+  ) : (
+    leads.slice(0, 5).map((lead) => (
+      <div className="lead" key={lead.id}>
+        <strong>{lead.name}</strong>
+        <small>
+          {lead.phone || "Телефон не указан"} · {lead.status || "Без статуса"}
+        </small>
+        {lead.message && <p>{lead.message}</p>}
+      </div>
+    ))
+  )}
+</section>>
 
             <section className="panel">
               <h2>Услуги бизнеса · {services.length}</h2>
