@@ -282,7 +282,7 @@ export default function OwnerAdmin() {
         <LockKeyhole size={42} />
         <h2>Доступ ограничен</h2>
         <p>{error}</p>
-        <button onClick={() => (window.location.href = "/login")}>
+        <button onClick={() => (window.location.href = "/login?next=/owner")}
           Перейти ко входу
         </button>
       </div>
